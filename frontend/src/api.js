@@ -1,0 +1,37 @@
+const BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+
+async function request(method, path, body) {
+  const token = localStorage.getItem('eif_token');
+  const headers = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
+
+  let res;
+  try {
+    res = await fetch(BASE + path, {
+      method,
+      headers,
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body)
+    });
+  } catch {
+    throw new Error("Impossible de joindre le serveur. Vérifiez que l'API tourne sur le port 5000.");
+  }
+
+  const data = await res.json().catch(() => null);
+
+  if (res.status === 401 && token && !path.startsWith('/auth/login')) {
+    window.dispatchEvent(new Event('eif-logout'));
+  }
+  if (!res.ok) throw new Error(data?.error || `Erreur ${res.status}`);
+  return data;
+}
+
+export const api = {
+  get: (p) => request('GET', p),
+  post: (p, b) => request('POST', p, b ?? {}),
+  put: (p, b) => request('PUT', p, b ?? {}),
+  patch: (p, b) => request('PATCH', p, b ?? {}),
+  del: (p) => request('DELETE', p),
+  upload: (p, formData) => request('POST', p, formData)
+};
