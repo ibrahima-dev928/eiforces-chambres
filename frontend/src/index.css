@@ -207,3 +207,32 @@ td select { padding: 0.3rem 0.5rem; font-size: 0.85rem; width: auto; }
 .thumb { width: 52px; height: 40px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); display: block; }
 .current-photo { width: 100%; max-height: 140px; object-fit: cover; border-radius: var(--radius); border: 1px solid var(--line); }
 .field small { font-weight: 400; color: var(--muted); }
+
+/* ---------- Permanences et tableau de bord détaillé ---------- */
+.notice { padding: 0.8rem 1rem; border-radius: var(--radius); margin-bottom: 1.25rem; font-size: 0.92rem; border: 1px solid transparent; }
+.notice-warn { background: var(--warn-bg); color: var(--warn-fg); border-color: #e4d6b3; }
+.notice-info { background: var(--info-bg); color: var(--info-fg); border-color: #c9dbe6; }
+.notice-bad { background: var(--bad-bg); color: var(--bad-fg); border-color: #e4c9c6; }
+.notice .btn { margin-left: 0.75rem; }
+.notice-row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.section-title { margin: 1.75rem 0 0.9rem; display: flex; align-items: baseline; gap: 0.75rem; flex-wrap: wrap; }
+.section-title span { font-size: 0.88rem; color: var(--muted); font-weight: 400; }
+.dcard { border-top-color: var(--slate); }
+.dcard .occ { font-size: 0.95rem; }
+.dcard .split-bar { margin: 0; height: 10px; }
+.pills { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.pill { background: var(--mist); border: 1px solid var(--line); border-radius: 999px; padding: 0.2rem 0.7rem; font-size: 0.82rem; }
+.pill small { color: var(--muted); }
+details.rooms summary { cursor: pointer; font-size: 0.88rem; font-weight: 600; color: var(--teal-dark); }
+.rooms-grid { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.7rem; }
+.ch { padding: 0.15rem 0.55rem; border-radius: 6px; font-size: 0.8rem; font-weight: 600; }
+.ch-disponible { background: var(--ok-bg); color: var(--ok-fg); }
+.ch-occupee { background: var(--slate); color: #fff; }
+.ch-renovation { background: var(--warn-bg); color: var(--warn-fg); }
+.ch-hors_service { background: var(--neutral-bg); color: var(--neutral-fg); text-decoration: line-through; }
+.releve { border: 1px solid var(--line); border-radius: var(--radius); padding: 0.9rem 1rem; display: grid; gap: 0.35rem; background: var(--paper); }
+.releve + .releve { margin-top: 0.7rem; }
+.releve header { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; align-items: baseline; }
+.releve p { white-space: pre-wrap; }
+.releve .probleme { color: var(--bad-fg); }
+.tabs-row { display: flex; gap: 0.6rem; flex-wrap: wrap; }

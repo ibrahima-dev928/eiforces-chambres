@@ -2,48 +2,42 @@ import { useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useLoad, PageHeader, Loading, ErrorBox, DataTable, Badge, FormModal, useToast } from '../components/ui.jsx';
-import { ROLE_LABEL } from '../constants.js';
+import { ROLE_LABEL, fmtDate } from '../constants.js';
 
 export default function Utilisateurs() {
   const { user } = useAuth();
+  const isSuper = user?.role === 'super_admin';
   const { data, loading, error, reload } = useLoad(() =>
-    user?.role === 'super_admin' ? Promise.all([api.get('/auth/users'), api.get('/batiments')]) : Promise.resolve([[], []])
+    isSuper ? Promise.all([api.get('/auth/users'), api.get('/permanences')]) : Promise.resolve([[], []])
   );
-  const [modal, setModal] = useState(null); // { type: 'create' | 'edit' | 'password', user? }
+  const [modal, setModal] = useState(null); // { type: 'create' | 'password', user? }
   const toast = useToast();
 
-  if (user?.role !== 'super_admin') {
-    return <ErrorBox message="Cette page est réservée au super administrateur." />;
-  }
+  if (!isSuper) return <ErrorBox message="Cette page est réservée au super administrateur." />;
 
   const comptes = data?.[0] ?? [];
-  const batiments = data?.[1] ?? [];
-  const batOptions = batiments.map((b) => [b.id, b.nom]);
+  const enCours = (data?.[1] ?? []).filter((p) => p.statut === 'en_cours');
 
   const createFields = [
     { name: 'nom', label: 'Nom complet', required: true, wide: true },
     { name: 'email', label: 'Adresse e-mail (identifiant)', type: 'email', required: true, wide: true },
-    { name: 'role', label: 'Rôle', type: 'select', required: true, options: [['gestionnaire', 'Gérant de bâtiment'], ['admin', 'Administrateur'], ['super_admin', 'Super administrateur']] },
-    { name: 'batiment_id', label: 'Bâtiment géré (gérants)', type: 'select', placeholder: 'Choisir…', options: batOptions },
+    { name: 'role', label: 'Rôle', type: 'select', required: true, wide: true, options: [['gestionnaire', 'Gérant de bâtiment (permanences)'], ['admin', 'Administrateur'], ['super_admin', 'Super administrateur']] },
     { name: 'password', label: 'Mot de passe (8 caractères min.)', type: 'text', required: true, wide: true }
   ];
 
   async function create(v) {
-    if (v.role === 'gestionnaire' && !v.batiment_id) throw new Error('Choisissez le bâtiment que ce gérant va gérer.');
-    await api.post('/auth/register', {
-      nom: v.nom.trim(), email: v.email.trim(), password: v.password, role: v.role,
-      batiment_id: v.role === 'gestionnaire' ? v.batiment_id : null
-    });
-    toast('Compte créé — transmettez l\'e-mail et le mot de passe à la personne.');
+    await api.post('/auth/register', { nom: v.nom.trim(), email: v.email.trim(), password: v.password, role: v.role });
+    toast(v.role === 'gestionnaire'
+      ? 'Compte créé. Programmez maintenant sa permanence dans la page Permanences.'
+      : 'Compte créé — transmettez l\'e-mail et le mot de passe à la personne.');
     setModal(null);
     reload();
   }
 
-  async function update(body, message) {
-    await api.patch(`/auth/users/${modal.user.id}`, body);
-    toast(message);
+  async function changerMotDePasse(v) {
+    await api.patch(`/auth/users/${modal.user.id}`, { password: v.password });
+    toast('Mot de passe modifié');
     setModal(null);
-    reload();
   }
 
   async function toggle(u) {
@@ -58,16 +52,23 @@ export default function Utilisateurs() {
     }
   }
 
+  const permanenceDe = (u) => {
+    if (u.role !== 'gestionnaire') return 'Tous les bâtiments';
+    const p = enCours.find((x) => x.utilisateur_id === u.id);
+    return p
+      ? <><strong>{p.batiment_nom}</strong><span className="cell-sub">jusqu'au {fmtDate(p.date_fin)}</span></>
+      : <Badge value="suspendu" text="Aucune permanence en cours" />;
+  };
+
   const columns = [
     { label: 'Nom', render: (u) => <><strong>{u.nom}</strong><span className="cell-sub">{u.email}</span></> },
     { label: 'Rôle', render: (u) => ROLE_LABEL[u.role] ?? u.role },
-    { label: 'Bâtiment', render: (u) => u.batiments?.nom ?? (u.role === 'gestionnaire' ? <Badge value="warn" text="Aucun" /> : 'Tous') },
+    { label: 'Permanence actuelle', render: permanenceDe },
     { label: 'Statut', render: (u) => (u.actif ? <Badge value="ok" text="Actif" /> : <Badge value="neutral" text="Désactivé" />) },
     {
       label: 'Actions',
       render: (u) => (
         <div className="row-actions">
-          {u.role === 'gestionnaire' && <button className="btn btn-ghost btn-sm" onClick={() => setModal({ type: 'edit', user: u })}>Modifier</button>}
           <button className="btn btn-ghost btn-sm" onClick={() => setModal({ type: 'password', user: u })}>Mot de passe</button>
           {u.id !== user.id && (
             <button className={`btn btn-sm ${u.actif ? 'btn-danger' : 'btn-ghost'}`} onClick={() => toggle(u)}>
@@ -85,30 +86,22 @@ export default function Utilisateurs() {
         <button className="btn btn-primary" onClick={() => setModal({ type: 'create' })}>Nouveau compte</button>
       </PageHeader>
 
+      <div className="notice notice-info">
+        Un gérant ne choisit pas son bâtiment : c'est la page <strong>Permanences</strong> qui lui donne un bâtiment pour une période précise.
+      </div>
+
       {loading ? <Loading /> : error ? <ErrorBox message={error} onRetry={reload} /> :
         <DataTable columns={columns} rows={comptes} empty="Aucun compte." />}
 
       {modal?.type === 'create' && (
         <FormModal title="Nouveau compte" fields={createFields} initial={{ role: 'gestionnaire' }} submitLabel="Créer le compte" onSubmit={create} onClose={() => setModal(null)} />
       )}
-      {modal?.type === 'edit' && (
-        <FormModal
-          title={`Modifier ${modal.user.nom}`}
-          fields={[
-            { name: 'nom', label: 'Nom complet', required: true, wide: true },
-            { name: 'batiment_id', label: 'Bâtiment géré', type: 'select', required: true, wide: true, placeholder: 'Choisir…', options: batOptions }
-          ]}
-          initial={{ nom: modal.user.nom, batiment_id: modal.user.batiment_id }}
-          onSubmit={(v) => update({ nom: v.nom.trim(), batiment_id: v.batiment_id }, 'Compte modifié')}
-          onClose={() => setModal(null)}
-        />
-      )}
       {modal?.type === 'password' && (
         <FormModal
           title={`Nouveau mot de passe — ${modal.user.nom}`}
           fields={[{ name: 'password', label: 'Nouveau mot de passe (8 caractères min.)', type: 'text', required: true, wide: true }]}
           submitLabel="Changer le mot de passe"
-          onSubmit={(v) => update({ password: v.password }, 'Mot de passe modifié')}
+          onSubmit={changerMotDePasse}
           onClose={() => setModal(null)}
         />
       )}

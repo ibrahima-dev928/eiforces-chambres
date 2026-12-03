@@ -6,11 +6,9 @@ import { authenticate, authorize } from '../middlewares/auth.js';
 import { asyncHandler } from '../middlewares/errorHandler.js';
 
 const router = Router();
-const ROLES = ['super_admin', 'admin', 'gestionnaire'];   // gestionnaire = gérant d'un bâtiment
+const ROLES = ['super_admin', 'admin', 'gestionnaire'];   // gestionnaire = gérant de bâtiment (permanences)
 
-const publicUser = (u) => ({
-  id: u.id, email: u.email, nom: u.nom, role: u.role, batiment_id: u.batiment_id ?? null
-});
+const publicUser = (u) => ({ id: u.id, email: u.email, nom: u.nom, role: u.role });
 
 function readToken(req) {
   const header = req.headers.authorization || '';
@@ -24,7 +22,7 @@ function readToken(req) {
  * Le tout premier compte est libre ; ensuite seul un super_admin peut créer un utilisateur.
  */
 router.post('/register', asyncHandler(async (req, res) => {
-  const { email, password, nom, role = 'admin', batiment_id = null } = req.body;
+  const { email, password, nom, role = 'admin' } = req.body;
 
   if (!email || !password || !nom) {
     return res.status(400).json({ error: 'email, password et nom sont requis' });
@@ -34,9 +32,6 @@ router.post('/register', asyncHandler(async (req, res) => {
   }
   if (!ROLES.includes(role)) {
     return res.status(400).json({ error: `Rôle invalide (${ROLES.join(', ')})` });
-  }
-  if (role === 'gestionnaire' && !batiment_id) {
-    return res.status(400).json({ error: "Choisissez le bâtiment que ce gérant va gérer" });
   }
 
   const { count } = await supabaseAdmin.from('utilisateurs').select('*', { count: 'exact', head: true });
@@ -51,11 +46,8 @@ router.post('/register', asyncHandler(async (req, res) => {
   const hash = await bcrypt.hash(password, 10);
   const { data, error } = await supabaseAdmin
     .from('utilisateurs')
-    .insert({
-      email: String(email).trim().toLowerCase(), password_hash: hash, nom, role,
-      batiment_id: role === 'gestionnaire' ? batiment_id : null
-    })
-    .select('id, email, nom, role, batiment_id')
+    .insert({ email: String(email).trim().toLowerCase(), password_hash: hash, nom, role })
+    .select('id, email, nom, role')
     .single();
 
   if (error) {
@@ -94,7 +86,7 @@ router.post('/login', asyncHandler(async (req, res) => {
 router.get('/me', authenticate, asyncHandler(async (req, res) => {
   const { data, error } = await supabaseAdmin
     .from('utilisateurs')
-    .select('id, email, nom, role, batiment_id, actif, created_at')
+    .select('id, email, nom, role, actif, created_at')
     .eq('id', req.user.id)
     .single();
   if (error) return res.status(404).json({ error: 'Utilisateur introuvable' });
@@ -102,26 +94,25 @@ router.get('/me', authenticate, asyncHandler(async (req, res) => {
 }));
 
 /**
- * GET /api/auth/users (super_admin) : liste des comptes avec leur bâtiment
+ * GET /api/auth/users (super_admin)
  */
 router.get('/users', authenticate, authorize('super_admin'), asyncHandler(async (req, res) => {
   const { data, error } = await supabaseAdmin
     .from('utilisateurs')
-    .select('id, email, nom, role, actif, batiment_id, created_at, batiments (nom)')
+    .select('id, email, nom, role, actif, created_at')
     .order('created_at', { ascending: false });
   if (error) throw error;
   res.json(data);
 }));
 
 /**
- * PATCH /api/auth/users/:id (super_admin) : nom, bâtiment, activation, nouveau mot de passe
+ * PATCH /api/auth/users/:id (super_admin) : nom, activation, nouveau mot de passe
  */
 router.patch('/users/:id', authenticate, authorize('super_admin'), asyncHandler(async (req, res) => {
-  const { nom, actif, batiment_id, password } = req.body;
+  const { nom, actif, password } = req.body;
   const updates = {};
 
   if (nom !== undefined) updates.nom = nom;
-  if (batiment_id !== undefined) updates.batiment_id = batiment_id || null;
   if (actif !== undefined) {
     if (actif === false && req.params.id === req.user.id) {
       return res.status(400).json({ error: 'Vous ne pouvez pas désactiver votre propre compte' });
@@ -138,7 +129,7 @@ router.patch('/users/:id', authenticate, authorize('super_admin'), asyncHandler(
 
   const { data, error } = await supabaseAdmin
     .from('utilisateurs').update(updates).eq('id', req.params.id)
-    .select('id, email, nom, role, actif, batiment_id').single();
+    .select('id, email, nom, role, actif').single();
   if (error) throw error;
   res.json(data);
 }));
