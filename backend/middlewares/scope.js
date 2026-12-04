@@ -102,5 +102,6 @@ export async function canTouch(user, type, id) {
   if (!mine) return false;
   if (type === 'batiment') return id === mine;
   if (type === 'chambre') return (await batimentDeChambre(id)) === mine;
+  if (type === 'renovation') return (await batimentVia('renovations', id)) === mine;
   return false;
 }

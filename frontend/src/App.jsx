@@ -6,6 +6,7 @@ import Dashboard from './pages/Dashboard.jsx';
 import Batiments from './pages/Batiments.jsx';
 import Chambres from './pages/Chambres.jsx';
 import Stagiaires from './pages/Stagiaires.jsx';
+import StagiaireDetail from './pages/StagiaireDetail.jsx';
 import Affectations from './pages/Affectations.jsx';
 import Renovations from './pages/Renovations.jsx';
 import Signalements from './pages/Signalements.jsx';
@@ -28,6 +29,7 @@ export default function App() {
         <Route path="batiments" element={<Batiments />} />
         <Route path="chambres" element={<Chambres />} />
         <Route path="stagiaires" element={<Stagiaires />} />
+        <Route path="stagiaires/:id" element={<StagiaireDetail />} />
         <Route path="affectations" element={<Affectations />} />
         <Route path="renovations" element={<Renovations />} />
         <Route path="signalements" element={<Signalements />} />

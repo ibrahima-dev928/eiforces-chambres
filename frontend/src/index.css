@@ -236,3 +236,46 @@ details.rooms summary { cursor: pointer; font-size: 0.88rem; font-weight: 600; c
 .releve p { white-space: pre-wrap; }
 .releve .probleme { color: var(--bad-fg); }
 .tabs-row { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+
+/* ---------- Fiche stagiaire ---------- */
+.back-link { display: inline-block; margin-bottom: 0.9rem; color: var(--teal-dark); text-decoration: none; font-weight: 600; font-size: 0.9rem; }
+.back-link:hover { text-decoration: underline; }
+.lien-nom { color: var(--slate); font-weight: 600; text-decoration: none; }
+.lien-nom:hover { color: var(--teal-dark); text-decoration: underline; }
+.info-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.9rem 1.5rem; }
+.info span { display: block; font-size: 0.78rem; color: var(--muted); }
+.info strong { font-weight: 600; word-break: break-word; }
+.logement { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; align-items: center; margin-bottom: 0.4rem; }
+.logement-bat { font-size: 1.15rem; color: var(--slate); }
+.logement-ch { font-size: 1.05rem; }
+.sous-titre { margin: 1rem 0 0.6rem; font-size: 0.95rem; color: var(--slate); }
+.sous-titre span { color: var(--muted); font-weight: 400; }
+.occupants { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0.7rem; }
+.occupant { display: flex; align-items: center; gap: 0.7rem; padding: 0.7rem 0.8rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); color: inherit; text-decoration: none; }
+a.occupant:hover { border-color: var(--teal); background: #f7fafa; }
+.occupant-lui { border-color: var(--teal); background: #eef5f4; }
+.occupant-libre { border-style: dashed; background: transparent; color: var(--muted); }
+.occ-texte { display: grid; flex: 1; min-width: 0; }
+.occ-texte small { color: var(--muted); font-size: 0.78rem; }
+.avatar { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--slate); color: #fff; font-weight: 700; font-size: 0.85rem; flex-shrink: 0; }
+.avatar-vide { background: var(--neutral-bg); color: var(--muted); }
+.pill-btn { cursor: pointer; font: inherit; font-size: 0.82rem; }
+.pill-btn:hover { border-color: var(--teal); }
+.pill-on { background: var(--teal); border-color: var(--teal); color: #fff; }
+.pill-on small { color: #e6f0ef; }
+
+/* ---------- Photos avant / après ---------- */
+.pp-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; margin-bottom: 1rem; }
+.pp { margin: 0; display: grid; gap: 0.35rem; }
+.pp img { width: 100%; height: 150px; object-fit: cover; border-radius: var(--radius); border: 1px solid var(--line); display: block; }
+.pp-lg img { height: 210px; }
+.pp-empty { height: 150px; border: 1px dashed var(--line); border-radius: var(--radius); display: grid; place-items: center; color: var(--muted); font-size: 0.85rem; background: var(--mist); }
+.pp-lg .pp-empty { height: 210px; }
+.pp figcaption { text-align: center; font-weight: 600; font-size: 0.85rem; color: var(--slate); }
+.mini-photos { display: flex; gap: 0.4rem; }
+.mini-photos .mini { display: grid; gap: 2px; text-align: center; font-size: 0.68rem; color: var(--muted); }
+.mini-photos .thumb { width: 48px; height: 38px; }
+.mini-photos .thumb-vide { width: 48px; height: 38px; border: 1px dashed var(--line); border-radius: 6px; background: var(--mist); }
+@media (max-width: 560px) { .pp-row { grid-template-columns: 1fr; } }
+
+.occ-badge { margin: 2px 0 3px; }

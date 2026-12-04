@@ -1,3 +1,8 @@
+﻿// ============================================
+// backend/config/constants.js
+// Constantes du BACKEND (API)
+// ============================================
+
 export const ROLES = {
   ADMIN: 'admin',
   SUPER_ADMIN: 'super_admin',
@@ -18,4 +23,14 @@ export const STATUTS_SIGNALEMENT = {
   REJETE: 'rejete'
 };
 
+export const STATUTS_RENOVATION = {
+  PLANIFIEE: 'planifiee',
+  EN_COURS: 'en_cours',
+  TERMINEE: 'terminee'
+};
+
 export const PHOTO_BUCKET = 'photos';
+
+export const UPLOAD_LIMITS = {
+  IMAGE_MB: 5
+};

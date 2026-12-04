@@ -5,11 +5,11 @@ import { asyncHandler } from '../middlewares/errorHandler.js';
 
 const router = Router();
 
-router.get('/', asyncHandler(async (req, res) => {
+router.get('/', authenticate, asyncHandler(async (req, res) => {
   let query = supabaseAdmin.from('affectations').select(`
     *,
-    stagiaires (id, nom, prenom, matricule, photo_url),
-    chambres (id, numero, batiments (nom))
+    stagiaires (id, nom, prenom, matricule, photo_url, nationalite),
+    chambres (id, numero, type, batiment_id, batiments (nom))
   `);
 
   if (req.query.statut) query = query.eq('statut', req.query.statut);

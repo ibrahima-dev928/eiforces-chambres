@@ -32,7 +32,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/batiments', batimentsRoutes);
 app.use('/api/chambres', scopeGerant('chambres'), chambresRoutes);
 app.use('/api/equipements', equipementsRoutes);
-app.use('/api/stagiaires', stagiairesRoutes);
+app.use('/api/stagiaires', scopeGerant('stagiaires'), stagiairesRoutes);
 app.use('/api/affectations', scopeGerant('affectations'), affectationsRoutes);
 app.use('/api/renovations', scopeGerant('renovations'), renovationsRoutes);
 app.use('/api/signalements', scopeGerant('signalements'), signalementsRoutes);

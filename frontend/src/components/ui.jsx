@@ -115,7 +115,7 @@ export function Modal({ title, onClose, children }) {
  * { name, label, type: text|number|date|email|tel|textarea|select|checkbox, options: [[valeur, libellé]], required, wide, placeholder }
  * onSubmit(valeurs) doit renvoyer une promesse ; en cas d'erreur le message s'affiche.
  */
-export function FormModal({ title, fields, initial = {}, submitLabel = 'Enregistrer', onSubmit, onClose }) {
+export function FormModal({ title, fields, initial = {}, submitLabel = 'Enregistrer', onSubmit, onClose, intro }) {
   const [v, setV] = useState(() => ({ ...initial }));
   const [busy, setBusy] = useState(false);
   const toast = useToast();
@@ -134,6 +134,7 @@ export function FormModal({ title, fields, initial = {}, submitLabel = 'Enregist
 
   return (
     <Modal title={title} onClose={onClose}>
+      {intro}
       <form onSubmit={handle} className="form-grid">
         {fields.map((f) => {
           if (f.type === 'checkbox') {
@@ -172,7 +173,14 @@ export function FormModal({ title, fields, initial = {}, submitLabel = 'Enregist
               ) : f.type === 'textarea' ? (
                 <textarea rows={3} {...common} />
               ) : (
-                <input type={f.type || 'text'} placeholder={f.placeholder} {...common} />
+                <>
+                  <input type={f.type || 'text'} placeholder={f.placeholder} list={f.suggestions ? `liste-${f.name}` : undefined} {...common} />
+                  {f.suggestions && (
+                    <datalist id={`liste-${f.name}`}>
+                      {f.suggestions.map((x) => <option key={x} value={x} />)}
+                    </datalist>
+                  )}
+                </>
               )}
             </label>
           );
