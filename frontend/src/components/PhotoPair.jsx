@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useToast } from "./ui.jsx";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+
 const getToken = () =>
   localStorage.getItem("token") || sessionStorage.getItem("token") || "";
 
@@ -9,9 +10,24 @@ const MAX_SIZE = 5 * 1024 * 1024; // 5 MB
 const MIMES_OK = ["image/jpeg", "image/png", "image/webp"];
 
 export default function PhotoPair({ renovation, onUpdate }) {
-  const toast = useToast(); // ⚠️ à adapter si ton hook retourne { show } / { notify }
+  // 🛡️ useToast tolérant (fonction OU objet { show, notify, push })
+  const toastCtx = useToast();
+  const toast =
+    typeof toastCtx === "function"
+      ? toastCtx
+      : toastCtx?.show || toastCtx?.notify || toastCtx?.push || (() => {});
+
   const [busy, setBusy] = useState({ avant: false, apres: false });
   const [preview, setPreview] = useState(null);
+
+  // 🛡️ Si renovation n'est pas fournie, on n'affiche rien (ou un message)
+  if (!renovation || !renovation.id) {
+    return (
+      <div className="text-sm text-slate-500 italic p-4 border border-dashed rounded-lg">
+        Aucune rénovation sélectionnée.
+      </div>
+    );
+  }
 
   const upload = (kind) => {
     const input = document.createElement("input");
@@ -31,15 +47,12 @@ export default function PhotoPair({ renovation, onUpdate }) {
 
       setBusy((b) => ({ ...b, [kind]: true }));
       try {
-        // 1️⃣ Upload dans Storage + table photos
+        // 1️⃣ Upload Storage + table photos
         const fd = new FormData();
         fd.append("photo", file);
         fd.append("entite_type", "renovation");
         fd.append("entite_id", renovation.id);
-        fd.append(
-          "legende",
-          kind === "avant" ? "Avant travaux" : "Après travaux"
-        );
+        fd.append("legende", kind === "avant" ? "Avant travaux" : "Après travaux");
 
         const upRes = await fetch(`${API_URL}/api/photos`, {
           method: "POST",
