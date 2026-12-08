@@ -1,7 +1,18 @@
 const BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
+// ✅ Cherche le token sous tous les noms possibles
+function getToken() {
+  return (
+    localStorage.getItem('eif_token') ||
+    localStorage.getItem('token') ||
+    localStorage.getItem('auth_token') ||
+    localStorage.getItem('access_token') ||
+    null
+  );
+}
+
 async function request(method, path, body) {
-  const token = localStorage.getItem('eif_token');
+  const token = getToken();
   const headers = {};
   if (token) headers.Authorization = `Bearer ${token}`;
   const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
@@ -40,9 +51,7 @@ function buildQuery(params) {
 }
 
 export const api = {
-  // ✅ GET accepte maintenant un 2e argument : { q: 'diaz', statut: 'actif' }
   get: (path, params) => request('GET', path + buildQuery(params)),
-
   post: (p, b) => request('POST', p, b ?? {}),
   put: (p, b) => request('PUT', p, b ?? {}),
   patch: (p, b) => request('PATCH', p, b ?? {}),

@@ -1,26 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { PageHeader, Loading, ErrorBox, Badge, Empty, FormModal, DataTable, useToast } from '../components/ui.jsx';
+import { api } from '../api.js';
+import { Loading, ErrorBox, Badge, Empty, FormModal, DataTable, useToast, PageHeader } from '../components/ui.jsx';
 import { SEXE, STATUT_STAGIAIRE, label } from '../constants.js';
-
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
-
-async function apiCall(path, options = {}) {
-  const token = localStorage.getItem('token');
-  const res = await fetch(`${API_URL}${path}`, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(options.headers || {}),
-    },
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ error: res.statusText }));
-    throw new Error(err.error || err.message || 'Erreur API');
-  }
-  return res.json();
-}
 
 export default function Stagiaires() {
   const toast = useToast();
@@ -37,25 +19,24 @@ export default function Stagiaires() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  // Debounce
+  // Debounce 400ms
   useEffect(() => {
     const t = setTimeout(() => setDebouncedSearch(search.trim()), 400);
     return () => clearTimeout(t);
   }, [search]);
 
-  // Charger
+  // Charger les stagiaires
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setError('');
 
-    const params = new URLSearchParams();
-    if (debouncedSearch) params.set('q', debouncedSearch);
-    if (nationalite) params.set('nationalite', nationalite);
-    if (statut) params.set('statut', statut);
-    const qs = params.toString();
+    const params = {};
+    if (debouncedSearch) params.q = debouncedSearch;
+    if (nationalite) params.nationalite = nationalite;
+    if (statut) params.statut = statut;
 
-    apiCall(`/stagiaires${qs ? `?${qs}` : ''}`)
+    api.get('/stagiaires', params)
       .then((data) => {
         if (!cancelled) setStagiaires(Array.isArray(data) ? data : []);
       })
@@ -71,7 +52,7 @@ export default function Stagiaires() {
 
   // Nationalités
   useEffect(() => {
-    apiCall('/stagiaires/nationalites')
+    api.get('/stagiaires/nationalites')
       .then((d) => setNationalites(d?.nationalites || []))
       .catch(() => setNationalites([]));
   }, []);
@@ -79,22 +60,17 @@ export default function Stagiaires() {
   async function handleSubmit(values) {
     try {
       if (editing) {
-        await apiCall(`/stagiaires/${editing.id}`, {
-          method: 'PUT',
-          body: JSON.stringify(values),
-        });
+        await api.put(`/stagiaires/${editing.id}`, values);
         toast('Stagiaire modifié');
       } else {
-        await apiCall('/stagiaires', {
-          method: 'POST',
-          body: JSON.stringify(values),
-        });
+        await api.post('/stagiaires', values);
         toast('Stagiaire créé');
       }
       setShowForm(false);
       setEditing(null);
-      // relancer la recherche
-      setDebouncedSearch((d) => d + '');
+      // Relancer le chargement
+      setDebouncedSearch((d) => d + ' ');
+      setTimeout(() => setDebouncedSearch((d) => d.trim()), 10);
     } catch (e) {
       toast(e.message, 'bad');
     }
@@ -103,9 +79,10 @@ export default function Stagiaires() {
   async function handleDelete(s) {
     if (!confirm(`Supprimer ${s.prenom} ${s.nom} ?`)) return;
     try {
-      await apiCall(`/stagiaires/${s.id}`, { method: 'DELETE' });
+      await api.del(`/stagiaires/${s.id}`);
       toast('Stagiaire supprimé');
-      setDebouncedSearch((d) => d + '');
+      setDebouncedSearch((d) => d + ' ');
+      setTimeout(() => setDebouncedSearch((d) => d.trim()), 10);
     } catch (e) {
       toast(e.message, 'bad');
     }
@@ -131,16 +108,26 @@ export default function Stagiaires() {
       <PageHeader
         title="Stagiaires"
         subtitle={`Annuaire, nationalités et historique des chambres — ${stagiaires.length} stagiaire(s)`}
-        actions={
-          <button
-            className="btn btn-primary"
-            onClick={() => { setEditing(null); setShowForm(true); }}
-            style={{ padding: '0.6rem 1.2rem', background: '#1f3a4d', color: 'white', border: 'none', borderRadius: '0.4rem', cursor: 'pointer', fontWeight: 600 }}
-          >
-            + Nouveau stagiaire
-          </button>
-        }
       />
+
+      {/* ✅ Bouton ajouté DIRECTEMENT dans le JSX (plus fiable que la prop actions) */}
+      <div style={{ marginBottom: '1rem' }}>
+        <button
+          onClick={() => { setEditing(null); setShowForm(true); }}
+          style={{
+            padding: '0.6rem 1.2rem',
+            background: '#1f3a4d',
+            color: 'white',
+            border: 'none',
+            borderRadius: '0.4rem',
+            cursor: 'pointer',
+            fontWeight: 600,
+            fontSize: '0.9rem',
+          }}
+        >
+          + Nouveau stagiaire
+        </button>
+      </div>
 
       <div className="card" style={{ marginBottom: '1rem', padding: '1rem' }}>
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
@@ -182,7 +169,7 @@ export default function Stagiaires() {
       {loading ? (
         <Loading />
       ) : error ? (
-        <ErrorBox message={error} onRetry={() => setDebouncedSearch((d) => d + '')} />
+        <ErrorBox message={error} onRetry={() => setDebouncedSearch((d) => d + ' ')} />
       ) : stagiaires.length === 0 ? (
         <Empty>Aucun stagiaire ne correspond à votre recherche.</Empty>
       ) : (
