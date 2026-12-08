@@ -72,6 +72,60 @@ router.get('/nationalites', authenticate, asyncHandler(async (req, res) => {
   res.json({ total: rows.length, sans_nationalite: sans, nationalites });
 }));
 
+// ============================================================
+// ✅ NOUVELLE ROUTE : Recherche rapide pour le dashboard
+// ⚠️ DOIT être placée AVANT /:id et /:id/historique
+// ============================================================
+router.get('/recherche-rapide', authenticate, asyncHandler(async (req, res) => {
+  const q = String(req.query.q || '').replace(/[,()%*\\]/g, ' ').trim();
+  if (q.length < 2) {
+    return res.json({ stagiaires: [] });
+  }
+
+  // Recherche dans nom, prenom, matricule, grade, nationalite
+  const { data: stagiaires, error } = await supabaseAdmin
+    .from('stagiaires')
+    .select('*')
+    .or(`nom.ilike.%${q}%,prenom.ilike.%${q}%,matricule.ilike.%${q}%,grade.ilike.%${q}%,nationalite.ilike.%${q}%`)
+    .order('nom')
+    .limit(20);
+
+  if (error) throw error;
+
+  // Enrichir avec le logement actuel
+  const ids = (stagiaires || []).map((s) => s.id);
+  let logements = {};
+  if (ids.length > 0) {
+    const [affs, chambres, bats] = await Promise.all([
+      supabaseAdmin.from('affectations').select('stagiaire_id, chambre_id, date_debut').eq('statut', 'active').in('stagiaire_id', ids),
+      supabaseAdmin.from('chambres').select('id, numero, etage, batiment_id'),
+      supabaseAdmin.from('batiments').select('id, nom, code')
+    ]).then((r) => r.map(must));
+
+    const C = byId(chambres); const B = byId(bats);
+    for (const a of affs) {
+      const c = C[a.chambre_id];
+      if (c) {
+        logements[a.stagiaire_id] = {
+          chambre_id: c.id,
+          chambre_numero: c.numero,
+          chambre_etage: c.etage,
+          batiment_nom: B[c.batiment_id]?.nom ?? '—',
+          batiment_code: B[c.batiment_id]?.code ?? '—',
+          date_affectation: a.date_debut
+        };
+      }
+    }
+  }
+
+  const resultat = (stagiaires || []).map((s) => ({
+    ...s,
+    logement_actuel: logements[s.id] ?? null
+  }));
+
+  res.json({ stagiaires: resultat });
+}));
+
 /**
  * Fiche complète : logement actuel (avec tous les occupants de la chambre)
  * et chambres précédemment occupées, avec leur bâtiment.
