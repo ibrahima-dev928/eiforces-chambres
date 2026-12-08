@@ -38,7 +38,8 @@ router.get('/', authenticate, asyncHandler(async (req, res) => {
   if (req.query.nationalite) query = query.eq('nationalite', req.query.nationalite);
   const q = String(req.query.q || '').replace(/[,()%*\\]/g, ' ').trim();
   if (q) {
-    query = query.or(`nom.ilike.%${q}%,prenom.ilike.%${q}%,matricule.ilike.%${q}%,nationalite.ilike.%${q}%`);
+    // ✅ AJOUT de grade.ilike pour la recherche par grade sur cette route aussi
+    query = query.or(`nom.ilike.%${q}%,prenom.ilike.%${q}%,matricule.ilike.%${q}%,nationalite.ilike.%${q}%,grade.ilike.%${q}%`);
   }
   const stagiaires = must(await query.order('nom'));
 
@@ -73,7 +74,7 @@ router.get('/nationalites', authenticate, asyncHandler(async (req, res) => {
 }));
 
 // ============================================================
-// ✅ NOUVELLE ROUTE : Recherche rapide pour le dashboard
+// ✅ Recherche rapide pour le dashboard
 // ⚠️ DOIT être placée AVANT /:id et /:id/historique
 // ============================================================
 router.get('/recherche-rapide', authenticate, asyncHandler(async (req, res) => {
@@ -82,7 +83,6 @@ router.get('/recherche-rapide', authenticate, asyncHandler(async (req, res) => {
     return res.json({ stagiaires: [] });
   }
 
-  // Recherche dans nom, prenom, matricule, grade, nationalite
   const { data: stagiaires, error } = await supabaseAdmin
     .from('stagiaires')
     .select('*')
@@ -92,7 +92,6 @@ router.get('/recherche-rapide', authenticate, asyncHandler(async (req, res) => {
 
   if (error) throw error;
 
-  // Enrichir avec le logement actuel
   const ids = (stagiaires || []).map((s) => s.id);
   let logements = {};
   if (ids.length > 0) {
@@ -127,8 +126,7 @@ router.get('/recherche-rapide', authenticate, asyncHandler(async (req, res) => {
 }));
 
 /**
- * Fiche complète : logement actuel (avec tous les occupants de la chambre)
- * et chambres précédemment occupées, avec leur bâtiment.
+ * Fiche complète : logement actuel + chambres précédentes
  */
 router.get('/:id/historique', authenticate, asyncHandler(async (req, res) => {
   const { data: stagiaire } = await supabaseAdmin.from('stagiaires').select('*').eq('id', req.params.id).maybeSingle();
@@ -156,7 +154,6 @@ router.get('/:id/historique', authenticate, asyncHandler(async (req, res) => {
     };
   };
 
-  // Logement actuel et occupants de la même chambre
   const active = affs.find((a) => a.statut === 'active');
   let logement_actuel = null;
   if (active) {
@@ -165,7 +162,7 @@ router.get('/:id/historique', authenticate, asyncHandler(async (req, res) => {
       .eq('chambre_id', active.chambre_id).eq('statut', 'active'));
     const ids = [...new Set(lignes.map((l) => l.stagiaire_id))];
     const personnes = byId(must(await supabaseAdmin.from('stagiaires')
-      .select('id, nom, prenom, matricule, nationalite, sexe, promotion, specialite, statut').in('id', ids)));
+      .select('id, nom, prenom, grade, matricule, nationalite, sexe, promotion, specialite, statut').in('id', ids)));
     const occupants = lignes
       .map((l) => ({ ...(personnes[l.stagiaire_id] || { id: l.stagiaire_id, nom: '—', prenom: '' }), date_debut: l.date_debut, est_lui: l.stagiaire_id === stagiaire.id }))
       .sort((a, b) => String(a.date_debut).localeCompare(String(b.date_debut)) || String(a.nom).localeCompare(String(b.nom), 'fr'));
