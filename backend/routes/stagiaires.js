@@ -9,7 +9,7 @@ const must = ({ data, error }) => { if (error) throw error; return data; };
 const byId = (rows) => Object.fromEntries((rows || []).map((r) => [r.id, r]));
 
 // Seuls ces champs sont acceptés (le reste de la requête est ignoré)
-const CHAMPS = ['matricule', 'nom', 'prenom', 'date_naissance', 'sexe', 'nationalite', 'telephone', 'email', 'promotion', 'specialite', 'photo_url', 'statut'];
+const CHAMPS = ['matricule', 'nom', 'prenom', 'date_naissance', 'sexe', 'nationalite', 'telephone', 'email', 'promotion', 'specialite', 'photo_url', 'statut', 'grade'];
 const OBLIGATOIRES = ['matricule', 'nom', 'prenom'];
 
 function nettoyer(body) {

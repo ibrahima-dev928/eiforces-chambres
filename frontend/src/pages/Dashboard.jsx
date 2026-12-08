@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useLoad, PageHeader, Loading, ErrorBox, Badge, Empty, FormModal, DataTable, useToast } from '../components/ui.jsx';
 import { CATEGORIE_SIGNALEMENT, ETATS_CHAMBRE, PRIORITE, TYPE_BATIMENT, fmtDate, label } from '../constants.js';
+import QuickSearch from '../components/QuickSearch.jsx';
 
 const SEGMENTS = [
   ['disponibles', 'Disponibles', '#6f9d93'],
@@ -71,11 +71,9 @@ function BatimentCard({ b }) {
 export default function Dashboard() {
   const { user, permanence, refreshPermanence } = useAuth();
   const toast = useToast();
-  const navigate = useNavigate();
   const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
   const estGerant = user?.role === 'gestionnaire';
   const [releveFor, setReleveFor] = useState(null);
-  const [searchQ, setSearchQ] = useState('');
 
   const { data, loading, error, reload } = useLoad(
     () => Promise.all([
@@ -86,14 +84,6 @@ export default function Dashboard() {
     ]),
     [user?.role]
   );
-
-  const handleSearch = (e) => {
-    e.preventDefault();
-    const q = searchQ.trim();
-    if (q.length >= 2) {
-      navigate(`/stagiaires?q=${encodeURIComponent(q)}`);
-    }
-  };
 
   if (loading) return <Loading />;
   if (error) return <ErrorBox message={error} onRetry={reload} />;
@@ -127,39 +117,8 @@ export default function Dashboard() {
     <>
       <PageHeader title="Tableau de bord" subtitle="Vue d'ensemble de l'hébergement" />
 
-      {/* ✅ BARRE DE RECHERCHE RAPIDE — redirige vers /stagiaires?q=... */}
-      <form
-        onSubmit={handleSearch}
-        className="card"
-        style={{ marginBottom: '1.25rem', padding: '1rem' }}
-      >
-        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-          <input
-            type="text"
-            value={searchQ}
-            onChange={(e) => setSearchQ(e.target.value)}
-            placeholder="🔍 Rechercher un stagiaire (nom, matricule, grade, nationalité...)"
-            style={{
-              flex: 1,
-              padding: '0.7rem 1rem',
-              border: '1px solid #cbd5e1',
-              borderRadius: '0.5rem',
-              fontSize: '0.95rem',
-              outline: 'none'
-            }}
-          />
-          <button
-            type="submit"
-            className="btn btn-primary"
-            disabled={searchQ.trim().length < 2}
-          >
-            Rechercher
-          </button>
-        </div>
-        <small className="muted" style={{ display: 'block', marginTop: '0.4rem', fontSize: '0.78rem' }}>
-          Tapez au moins 2 caractères pour lancer la recherche.
-        </small>
-      </form>
+      {/* ✅ Recherche rapide (résultats affichés en dessous, clic → fiche stagiaire) */}
+      <QuickSearch />
 
       {/* ----- Bandeau du gérant ----- */}
       {estGerant && permanence?.active && (

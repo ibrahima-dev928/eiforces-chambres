@@ -37,7 +37,14 @@ export default function StagiaireDetail() {
 
       <div className="page-head">
         <div>
-          <h1>{s.prenom} {s.nom}</h1>
+          <h1>
+            {s.grade && (
+              <span style={{ color: '#b8860b', fontSize: '0.65em', marginRight: '0.5rem' }}>
+                {s.grade}
+              </span>
+            )}
+            {s.prenom} {s.nom}
+          </h1>
           <p className="muted">Matricule {s.matricule}</p>
         </div>
         <div className="page-actions">
@@ -50,6 +57,7 @@ export default function StagiaireDetail() {
       <div className="card" style={{ marginBottom: '1rem' }}>
         <h2>Informations</h2>
         <div className="info-grid">
+          <Info titre="Grade" valeur={s.grade} />
           <Info titre="Nationalité" valeur={s.nationalite} />
           <Info titre="Sexe" valeur={s.sexe ? label(SEXE, s.sexe) : ''} />
           <Info titre="Date de naissance" valeur={s.date_naissance ? fmtDate(s.date_naissance) : ''} />
@@ -91,7 +99,7 @@ export default function StagiaireDetail() {
                   <>
                     <span className="avatar" aria-hidden="true">{initiales(o)}</span>
                     <span className="occ-texte">
-                      <strong>{o.prenom} {o.nom}</strong>
+                      <strong>{o.grade ? `${o.grade} ` : ''}{o.prenom} {o.nom}</strong>
                       {o.est_lui && <span className="occ-badge"><Badge value="info" text="Ce stagiaire" /></span>}
                       <small>{o.matricule}{o.nationalite ? ` · ${o.nationalite}` : ''}</small>
                       <small>Dans la chambre depuis le {fmtDate(o.date_debut)}</small>
@@ -118,14 +126,14 @@ export default function StagiaireDetail() {
         <h2>Chambres précédentes</h2>
         <DataTable
           rows={precedentes.map((p) => ({ ...p, id: p.affectation_id }))}
-          empty="Aucune chambre précédente : ce stagiaire n'a encore occupé que sa chambre actuelle."
+          empty="Aucune chambre précédente."
           columns={[
             { label: 'Bâtiment', render: (p) => <strong>{p.batiment?.nom ?? '—'}</strong> },
             { label: 'Chambre', render: (p) => p.chambre?.numero ?? '—' },
             { label: 'Type', render: (p) => label(TYPE_CHAMBRE, p.chambre?.type) },
             { label: 'Du', render: (p) => fmtDate(p.date_debut) },
             { label: 'Au', render: (p) => fmtDate(p.date_fin) },
-            { label: 'Durée', render: (p) => (p.duree_jours ? `${p.duree_jours} jour${p.duree_jours > 1 ? 's' : ''}` : '—') }
+            { label: 'Durée', render: (p) => (p.duree_jours ? `${p.duree_jours} jour${p.duree_jours > 1 ? 's' : ''}` : '—') },
           ]}
         />
       </div>
