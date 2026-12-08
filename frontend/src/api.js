@@ -27,8 +27,22 @@ async function request(method, path, body) {
   return data;
 }
 
+// ✅ Construit une query string à partir d'un objet
+function buildQuery(params) {
+  if (!params) return '';
+  const usp = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    if (v === undefined || v === null || v === '') continue;
+    usp.append(k, String(v));
+  }
+  const qs = usp.toString();
+  return qs ? `?${qs}` : '';
+}
+
 export const api = {
-  get: (p) => request('GET', p),
+  // ✅ GET accepte maintenant un 2e argument : { q: 'diaz', statut: 'actif' }
+  get: (path, params) => request('GET', path + buildQuery(params)),
+
   post: (p, b) => request('POST', p, b ?? {}),
   put: (p, b) => request('PUT', p, b ?? {}),
   patch: (p, b) => request('PATCH', p, b ?? {}),
