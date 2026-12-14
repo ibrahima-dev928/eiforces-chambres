@@ -1,138 +1,229 @@
-import { useMemo, useState } from 'react';
+import { useState, useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
-import { useScope } from '../context/AuthContext.jsx';
-import { attachPhoto } from '../photos.js';
-import { useLoad, PageHeader, Loading, ErrorBox, DataTable, Badge, FormModal, useToast } from '../components/ui.jsx';
-import { ETATS_CHAMBRE, TYPE_CHAMBRE, clean, label } from '../constants.js';
+import { PageHeader, Loading, ErrorBox, Badge, Empty, FormModal, DataTable, useToast } from '../components/ui.jsx';
+import { ETATS_CHAMBRE, TYPE_CHAMBRE, label } from '../constants.js';
 
 export default function Chambres() {
-  const { data, loading, error, reload } = useLoad(() => Promise.all([api.get('/chambres'), api.get('/batiments')]));
-  const [q, setQ] = useState('');
-  const [batiment, setBatiment] = useState('');
-  const [etat, setEtat] = useState('');
-  const [form, setForm] = useState(null);
+  const navigate = useNavigate();
   const toast = useToast();
-  const scope = useScope();
+  const [chambres, setChambres] = useState([]);
+  const [batiments, setBatiments] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [showForm, setShowForm] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [search, setSearch] = useState('');
+  const [filtreBatiment, setFiltreBatiment] = useState('');
+  const [filtreEtat, setFiltreEtat] = useState('');
 
-  const chambres = (data?.[0] ?? []).filter((c) => !scope || c.batiment_id === scope);
-  const batiments = (data?.[1] ?? []).filter((b) => !scope || b.id === scope);
-
-  const rows = useMemo(
-    () =>
-      chambres.filter(
-        (c) =>
-          (!batiment || c.batiment_id === batiment) &&
-          (!etat || c.etat === etat) &&
-          (!q || String(c.numero).toLowerCase().includes(q.toLowerCase()))
-      ),
-    [chambres, q, batiment, etat]
-  );
-
-  const fields = [
-    { name: 'batiment_id', label: 'Bâtiment', type: 'select', required: true, placeholder: 'Choisir…', options: batiments.map((b) => [b.id, b.nom]) },
-    { name: 'numero', label: 'Numéro', required: true },
-    { name: 'etage', label: 'Étage', type: 'number' },
-    { name: 'type', label: 'Type', type: 'select', required: true, options: TYPE_CHAMBRE },
-    { name: 'capacite_lits', label: 'Nombre de lits', type: 'number', required: true },
-    { name: 'a_clim', label: 'Climatiseur', type: 'checkbox' },
-    { name: 'a_frigo', label: 'Réfrigérateur', type: 'checkbox' },
-    { name: 'a_tele', label: 'Télévision', type: 'checkbox' },
-    { name: 'est_suite', label: 'Suite', type: 'checkbox' },
-    { name: 'notes', label: 'Notes', type: 'textarea', wide: true },
-    { name: 'photo', label: 'Photo de la chambre (facultatif)', type: 'file', current: 'photo_url' }
-  ];
-
-  async function save(v) {
-    const body = clean({
-      batiment_id: v.batiment_id, numero: String(v.numero).trim(),
-      etage: v.etage === '' || v.etage == null ? 0 : Number(v.etage),
-      type: v.type, capacite_lits: Math.max(1, Number(v.capacite_lits) || 1),
-      a_clim: !!v.a_clim, a_frigo: !!v.a_frigo, a_tele: !!v.a_tele, est_suite: !!v.est_suite, notes: v.notes
-    });
-    const saved = form.id ? await api.put(`/chambres/${form.id}`, body) : await api.post('/chambres', body);
+  async function load() {
     try {
-      await attachPhoto('chambre', saved.id, v.photo, `/chambres/${saved.id}`);
-      toast(form.id ? 'Chambre modifiée' : 'Chambre créée');
+      setLoading(true);
+      const [chs, bats] = await Promise.all([
+        api.get('/chambres'),
+        api.get('/batiments'),
+      ]);
+      setChambres(Array.isArray(chs) ? chs : []);
+      setBatiments(Array.isArray(bats) ? bats : []);
     } catch (e) {
-      toast(`Chambre enregistrée, mais la photo n'a pas été envoyée : ${e.message}`, 'bad');
-    }
-    setForm(null);
-    reload();
-  }
-
-  async function changeEtat(c, value) {
-    try {
-      await api.patch(`/chambres/${c.id}/etat`, { etat: value });
-      toast('État mis à jour');
-      reload();
-    } catch (e) {
-      toast(e.message, 'bad');
+      setError(e.message);
+    } finally {
+      setLoading(false);
     }
   }
 
-  async function remove(c) {
-    if (!window.confirm(`Supprimer la chambre ${c.numero} ?`)) return;
-    try {
-      await api.del(`/chambres/${c.id}`);
-      toast('Chambre supprimée');
-      reload();
-    } catch (e) {
-      toast(e.message, 'bad');
-    }
-  }
+  useEffect(() => { load(); }, []);
 
-  const columns = [
-    { label: 'Chambre', render: (c) => <><strong>{c.numero}</strong><span className="cell-sub">{c.batiments?.nom}</span></> },
-    { label: 'Photo', render: (c) => c.photo_url
-        ? <a href={c.photo_url} target="_blank" rel="noreferrer"><img className="thumb" src={c.photo_url} alt={`Chambre ${c.numero}`} /></a>
-        : '—' },
-    { label: 'Étage', render: (c) => c.etage ?? '—' },
-    { label: 'Type', render: (c) => label(TYPE_CHAMBRE, c.type) },
-    { label: 'Lits', render: (c) => c.capacite_lits },
-    { label: 'Confort', render: (c) => [c.a_clim && 'Clim', c.a_frigo && 'Frigo', c.a_tele && 'TV'].filter(Boolean).join(', ') || '—' },
-    { label: 'État', render: (c) => <Badge value={c.etat} text={label(ETATS_CHAMBRE, c.etat)} /> },
-    {
-      label: 'Actions',
-      render: (c) => (
-        <div className="row-actions">
-          <select value={c.etat} onChange={(e) => changeEtat(c, e.target.value)} aria-label={`État de la chambre ${c.numero}`}>
-            {ETATS_CHAMBRE.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
-          <button className="btn btn-ghost btn-sm" onClick={() => setForm(c)}>Modifier</button>
-          <button className="btn btn-danger btn-sm" onClick={() => remove(c)}>Supprimer</button>
-        </div>
-      )
+  // Filtrage local
+  const filtrees = chambres.filter((c) => {
+    if (search && !(c.numero || '').toLowerCase().includes(search.toLowerCase())) return false;
+    if (filtreBatiment && String(c.batiment_id) !== String(filtreBatiment)) return false;
+    if (filtreEtat && c.etat !== filtreEtat) return false;
+    return true;
+  });
+
+  // Stats par bâtiment
+  const statsParBatiment = {};
+  filtrees.forEach((c) => {
+    const nom = c.batiment_nom || c.batiments?.nom || '—';
+    if (!statsParBatiment[nom]) {
+      statsParBatiment[nom] = { total: 0, occupees: 0, disponibles: 0, renovation: 0 };
     }
-  ];
+    statsParBatiment[nom].total += 1;
+    if (c.etat === 'occupee') statsParBatiment[nom].occupees += 1;
+    if (c.etat === 'disponible') statsParBatiment[nom].disponibles += 1;
+    if (c.etat === 'en_renovation') statsParBatiment[nom].renovation += 1;
+  });
 
   return (
     <>
-      <PageHeader title="Chambres" subtitle={`${rows.length} chambre(s) affichée(s)`}>
-        <button className="btn btn-primary" onClick={() => setForm({})} disabled={!batiments.length}>Nouvelle chambre</button>
-      </PageHeader>
+      <PageHeader
+        title="Chambres"
+        subtitle={`${filtrees.length} chambre(s) affichée(s)`}
+      />
 
-      <div className="filters">
-        <input placeholder="Rechercher un numéro…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Rechercher un numéro" />
-        <select value={batiment} onChange={(e) => setBatiment(e.target.value)} aria-label="Filtrer par bâtiment">
-          <option value="">Tous les bâtiments</option>
-          {batiments.map((b) => <option key={b.id} value={b.id}>{b.nom}</option>)}
-        </select>
-        <select value={etat} onChange={(e) => setEtat(e.target.value)} aria-label="Filtrer par état">
-          <option value="">Tous les états</option>
-          {ETATS_CHAMBRE.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-        </select>
+      {/* ✅ Bouton Nouvelle chambre */}
+      <div style={{ marginBottom: '1rem' }}>
+        <button
+          onClick={() => { setEditing(null); setShowForm(true); }}
+          style={{
+            padding: '0.6rem 1.2rem',
+            background: '#1f3a4d',
+            color: 'white',
+            border: 'none',
+            borderRadius: '0.4rem',
+            cursor: 'pointer',
+            fontWeight: 600,
+          }}
+        >
+          + Nouvelle chambre
+        </button>
       </div>
 
-      {loading ? <Loading /> : error ? <ErrorBox message={error} onRetry={reload} /> :
-        <DataTable columns={columns} rows={rows} empty="Aucune chambre ne correspond à votre recherche." />}
+      {/* ✅ Statistiques par bâtiment */}
+      {Object.keys(statsParBatiment).length > 0 && (
+        <div className="stats" style={{ marginBottom: '1rem' }}>
+          {Object.entries(statsParBatiment).map(([nom, s]) => (
+            <div className="stat" key={nom}>
+              <span>{nom}</span>
+              <strong>{s.total} chambre{s.total > 1 ? 's' : ''}</strong>
+              <small>
+                {s.occupees} occupée{s.occupees > 1 ? 's' : ''} · {s.disponibles} disponible{s.disponibles > 1 ? 's' : ''}
+              </small>
+            </div>
+          ))}
+        </div>
+      )}
 
-      {form && (
+      {/* Filtres */}
+      <div className="card" style={{ marginBottom: '1rem', padding: '1rem' }}>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <input
+            type="text"
+            placeholder="Rechercher un numéro…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            style={{ flex: 2, minWidth: '200px', padding: '0.6rem', border: '1px solid #cbd5e1', borderRadius: '0.4rem' }}
+          />
+          <select
+            value={filtreBatiment}
+            onChange={(e) => setFiltreBatiment(e.target.value)}
+            style={{ flex: 1, minWidth: '150px', padding: '0.6rem', border: '1px solid #cbd5e1', borderRadius: '0.4rem' }}
+          >
+            <option value="">Tous les bâtiments</option>
+            {batiments.map((b) => (
+              <option key={b.id} value={b.id}>{b.nom}</option>
+            ))}
+          </select>
+          <select
+            value={filtreEtat}
+            onChange={(e) => setFiltreEtat(e.target.value)}
+            style={{ flex: 1, minWidth: '150px', padding: '0.6rem', border: '1px solid #cbd5e1', borderRadius: '0.4rem' }}
+          >
+            <option value="">Tous les états</option>
+            {Array.isArray(ETATS_CHAMBRE) && ETATS_CHAMBRE.map((e) => (
+              <option key={e.value || e} value={e.value || e}>{e.label || e}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {loading ? (
+        <Loading />
+      ) : error ? (
+        <ErrorBox message={error} onRetry={load} />
+      ) : filtrees.length === 0 ? (
+        <Empty>Aucune chambre trouvée.</Empty>
+      ) : (
+        <DataTable
+          rows={filtrees}
+          empty="Aucune chambre."
+          columns={[
+            {
+              label: 'Chambre',
+              render: (c) => (
+                <Link
+                  to={`/chambres/${c.id}`}
+                  style={{ textDecoration: 'none', color: '#1e6091', fontWeight: 600 }}
+                >
+                  <div>
+                    <strong>{c.numero}</strong>
+                  </div>
+                  <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.2rem' }}>
+                    {c.batiment_nom || c.batiments?.nom || '—'}
+                  </div>
+                </Link>
+              ),
+            },
+            {
+              label: 'Photo',
+              render: (c) => c.photo_url
+                ? <img src={c.photo_url} alt={c.numero} style={{ width: '50px', height: '50px', objectFit: 'cover', borderRadius: '0.25rem' }} />
+                : '—',
+            },
+            { label: 'Étage', render: (c) => c.etage ?? 0 },
+            { label: 'Type', render: (c) => label(TYPE_CHAMBRE, c.type) },
+            { label: 'Lits', render: (c) => c.capacite_lits ?? c.capacite ?? '—' },
+            { label: 'Confort', render: (c) => c.confort || '—' },
+            {
+              label: 'État',
+              render: (c) => <Badge value={c.etat} text={label(ETATS_CHAMBRE, c.etat)} />,
+            },
+            {
+              label: 'Actions',
+              render: (c) => (
+                <div style={{ display: 'flex', gap: '0.25rem', flexWrap: 'wrap' }}>
+                  <Link to={`/chambres/${c.id}`} className="btn btn-ghost btn-sm">Voir</Link>
+                  <button className="btn btn-ghost btn-sm" onClick={() => { setEditing(c); setShowForm(true); }}>
+                    Modifier
+                  </button>
+                  <button className="btn btn-ghost btn-sm" onClick={async () => {
+                    if (!confirm(`Supprimer la chambre ${c.numero} ?`)) return;
+                    try {
+                      await api.del(`/chambres/${c.id}`);
+                      toast('Chambre supprimée');
+                      load();
+                    } catch (e) { toast(e.message, 'bad'); }
+                  }}>Supprimer</button>
+                </div>
+              ),
+            },
+          ]}
+        />
+      )}
+
+      {showForm && (
         <FormModal
-          title={form.id ? `Modifier la chambre ${form.numero}` : 'Nouvelle chambre'}
-          fields={fields}
-          initial={{ type: 'double', capacite_lits: 2, etage: 0, ...form }}
-          onSubmit={save}
-          onClose={() => setForm(null)}
+          title={editing ? `Modifier chambre ${editing.numero}` : 'Nouvelle chambre'}
+          fields={[
+            { name: 'batiment_id', label: 'Bâtiment', type: 'select', required: true,
+              options: batiments.map((b) => ({ value: b.id, label: b.nom })) },
+            { name: 'numero', label: 'Numéro', required: true },
+            { name: 'etage', label: 'Étage', type: 'number' },
+            { name: 'type', label: 'Type', type: 'select',
+              options: (TYPE_CHAMBRE || []).map((t) => ({ value: t.value || t, label: t.label || t })) },
+            { name: 'capacite_lits', label: 'Nombre de lits', type: 'number' },
+            { name: 'etat', label: 'État', type: 'select',
+              options: (ETATS_CHAMBRE || []).map((e) => ({ value: e.value || e, label: e.label || e })) },
+          ]}
+          initial={editing || {}}
+          submitLabel={editing ? 'Enregistrer' : 'Créer'}
+          onSubmit={async (values) => {
+            try {
+              if (editing) {
+                await api.put(`/chambres/${editing.id}`, values);
+                toast('Chambre modifiée');
+              } else {
+                await api.post('/chambres', values);
+                toast('Chambre créée');
+              }
+              setShowForm(false);
+              setEditing(null);
+              load();
+            } catch (e) { toast(e.message, 'bad'); }
+          }}
+          onClose={() => { setShowForm(false); setEditing(null); }}
         />
       )}
     </>

@@ -27,7 +27,7 @@ router.get('/', asyncHandler(async (req, res) => {
 
 /**
  * GET /api/chambres/:id
- * Détail complet : chambre + occupants + équipements + photos
+ * Détail complet : chambre + occupants + équipements + photos + signalements
  */
 router.get('/:id', asyncHandler(async (req, res) => {
   const { id } = req.params;
@@ -48,12 +48,12 @@ router.get('/:id', asyncHandler(async (req, res) => {
   const { data: lits } = await supabaseAdmin
     .from('lits').select('*').eq('chambre_id', id).order('position');
 
-  // Occupants actuels (affectations actives)
+  // Occupants actuels (affectations actives) — ✅ ajout de grade et nationalite
   const { data: affectations } = await supabaseAdmin
     .from('affectations')
     .select(`
       id, date_debut, statut, lit_id,
-      stagiaires (id, nom, prenom, matricule, photo_url, telephone, promotion, specialite)
+      stagiaires (id, nom, prenom, grade, nationalite, matricule, photo_url, telephone, promotion, specialite)
     `)
     .eq('chambre_id', id)
     .eq('statut', 'active');
