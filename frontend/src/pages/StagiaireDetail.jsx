@@ -1,6 +1,8 @@
 import { Link, useParams } from 'react-router-dom';
+import html2pdf from 'html2pdf.js/dist/html2pdf.bundle.min.js';
 import { api } from '../api.js';
 import { useLoad, Loading, ErrorBox, Badge, Empty, DataTable } from '../components/ui.jsx';
+import FicheStagiairePDF from '../components/FicheStagiairePDF';
 import { SEXE, STATUT_STAGIAIRE, TYPE_CHAMBRE, fmtDate, label } from '../constants.js';
 
 const initiales = (p) => `${(p.prenom || '?')[0]}${(p.nom || '')[0] || ''}`.toUpperCase();
@@ -31,6 +33,25 @@ export default function StagiaireDetail() {
 
   const { stagiaire: s, logement_actuel: log, precedentes, nb_chambres } = data;
 
+  const telechargerFiche = () => {
+    const element = document.getElementById('fiche-pdf');
+    if (!element) {
+      alert("Erreur : impossible de trouver la fiche à générer.");
+      return;
+    }
+    
+    const opt = {
+      margin: 0,
+      filename: `Fiche_Chambre_${s.nom}.pdf`,
+      image: { type: 'jpeg', quality: 0.98 },
+      html2canvas: { scale: 2, useCORS: true, scrollY: 0 },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+      pagebreak: { mode: ['css', 'legacy'] }
+    };
+    
+    html2pdf().set(opt).from(element).save();
+  };
+
   return (
     <>
       <Link className="back-link" to="/stagiaires">← Retour aux stagiaires</Link>
@@ -50,10 +71,12 @@ export default function StagiaireDetail() {
         <div className="page-actions">
           {s.nationalite && <Badge value="info" text={s.nationalite} />}
           <Badge value={s.statut} text={label(STATUT_STAGIAIRE, s.statut)} />
+          <button className="btn btn-primary" onClick={telechargerFiche}>
+            📄 Générer la fiche PDF
+          </button>
         </div>
       </div>
 
-      {/* ----- Informations ----- */}
       <div className="card" style={{ marginBottom: '1rem' }}>
         <h2>Informations</h2>
         <div className="info-grid">
@@ -69,7 +92,6 @@ export default function StagiaireDetail() {
         </div>
       </div>
 
-      {/* ----- Logement actuel ----- */}
       <div className="card" style={{ marginBottom: '1rem' }}>
         <h2>Logement actuel</h2>
         {!log ? (
@@ -121,7 +143,6 @@ export default function StagiaireDetail() {
         )}
       </div>
 
-      {/* ----- Chambres précédentes ----- */}
       <div className="card">
         <h2>Chambres précédentes</h2>
         <DataTable
@@ -136,6 +157,10 @@ export default function StagiaireDetail() {
             { label: 'Durée', render: (p) => (p.duree_jours ? `${p.duree_jours} jour${p.duree_jours > 1 ? 's' : ''}` : '—') },
           ]}
         />
+      </div>
+
+      <div style={{ position: 'absolute', top: 0, left: '-9999px', zIndex: -9999 }}>
+        <FicheStagiairePDF stagiaire={s} logement={log} />
       </div>
     </>
   );
