@@ -1,8 +1,10 @@
 import { Link, useParams } from 'react-router-dom';
 import html2pdf from 'html2pdf.js/dist/html2pdf.bundle.min.js';
+import { PDFDocument } from 'pdf-lib';
 import { api } from '../api.js';
 import { useLoad, Loading, ErrorBox, Badge, Empty, DataTable } from '../components/ui.jsx';
 import FicheStagiairePDF from '../components/FicheStagiairePDF';
+import FichePortePDF from '../components/FichePortePDF';
 import { SEXE, STATUT_STAGIAIRE, TYPE_CHAMBRE, fmtDate, label } from '../constants.js';
 
 const initiales = (p) => `${(p.prenom || '?')[0]}${(p.nom || '')[0] || ''}`.toUpperCase();
@@ -33,23 +35,52 @@ export default function StagiaireDetail() {
 
   const { stagiaire: s, logement_actuel: log, precedentes, nb_chambres } = data;
 
-  const telechargerFiche = () => {
-    const element = document.getElementById('fiche-pdf');
-    if (!element) {
-      alert("Erreur : impossible de trouver la fiche à générer.");
+  const telechargerFiche = async () => {
+    const el1 = document.getElementById('fiche-pdf');
+    const el2 = document.getElementById('fiche-porte-pdf');
+    if (!el1 || !el2) {
+      alert('Erreur : impossible de trouver les fiches à générer.');
       return;
     }
-    
-    const opt = {
+
+    const baseOpt = {
       margin: 0,
-      filename: `Fiche_Chambre_${s.nom}.pdf`,
       image: { type: 'jpeg', quality: 0.98 },
       html2canvas: { scale: 2, useCORS: true, scrollY: 0 },
-      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
       pagebreak: { mode: ['css', 'legacy'] }
     };
-    
-    html2pdf().set(opt).from(element).save();
+
+    // 1. Page 1 — portrait A4
+    const pdf1 = await html2pdf().set({
+      ...baseOpt,
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+    }).from(el1).outputPdf('arraybuffer');
+
+    // 2. Page 2 — paysage A4
+    const pdf2 = await html2pdf().set({
+      ...baseOpt,
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
+    }).from(el2).outputPdf('arraybuffer');
+
+    // 3. Fusionner les deux PDF
+    const doc1 = await PDFDocument.load(pdf1);
+    const doc2 = await PDFDocument.load(pdf2);
+    const final = await PDFDocument.create();
+
+    const pages1 = await final.copyPages(doc1, doc1.getPageIndices());
+    pages1.forEach((p) => final.addPage(p));
+
+    const pages2 = await final.copyPages(doc2, doc2.getPageIndices());
+    pages2.forEach((p) => final.addPage(p));
+
+    const bytes = await final.save();
+    const blob = new Blob([bytes], { type: 'application/pdf' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Fiche_Chambre_${s.nom}.pdf`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   return (
@@ -159,8 +190,12 @@ export default function StagiaireDetail() {
         />
       </div>
 
+      {/* Fiches cachées pour la génération PDF */}
       <div style={{ position: 'absolute', top: 0, left: '-9999px', zIndex: -9999 }}>
         <FicheStagiairePDF stagiaire={s} logement={log} />
+      </div>
+      <div style={{ position: 'absolute', top: 0, left: '-9999px', zIndex: -9999 }}>
+        <FichePortePDF stagiaire={s} logement={log} />
       </div>
     </>
   );

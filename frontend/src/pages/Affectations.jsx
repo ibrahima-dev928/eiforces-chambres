@@ -24,24 +24,64 @@ export default function Affectations() {
 
   // Un stagiaire déjà logé ne peut pas recevoir une seconde affectation
   const logés = new Set(toutesAffectations.filter((a) => a.statut === 'active').map((a) => a.stagiaire_id));
+
   const fields = [
     {
-      name: 'stagiaire_id', label: 'Stagiaire', type: 'select', required: true, wide: true, placeholder: 'Choisir un stagiaire…',
-      options: stagiaires.filter((s) => !logés.has(s.id)).map((s) => [s.id, `${s.prenom} ${s.nom} (${s.matricule})`])
+      name: 'stagiaire_id',
+      label: 'Stagiaire',
+      type: 'select',
+      required: true,
+      wide: true,
+      placeholder: 'Choisir un stagiaire…',
+      options: stagiaires
+        .filter((s) => !logés.has(s.id))
+        .map((s) => [s.id, `${s.grade ? s.grade + ' ' : ''}${s.prenom} ${s.nom} (${s.matricule})`])
     },
     {
-      name: 'chambre_id', label: 'Chambre', type: 'select', required: true, wide: true, placeholder: 'Choisir une chambre…',
+      name: 'chambre_id',
+      label: 'Chambre',
+      type: 'select',
+      required: true,
+      wide: true,
+      placeholder: 'Choisir une chambre…',
       options: chambres
         .filter((c) => c.etat === 'disponible' || c.etat === 'occupee')
         .map((c) => [c.id, `${c.batiments?.nom ?? ''} — ${c.numero} (${c.capacite_lits} lit${c.capacite_lits > 1 ? 's' : ''})`])
+    },
+    {
+      name: 'date_debut',
+      label: "Date d'entrée (début du séjour)",
+      type: 'date',
+      required: true
+    },
+    {
+      name: 'date_fin',
+      label: 'Date de sortie (fin du séjour)',
+      type: 'date'
+    },
+    {
+      name: 'notes',
+      label: 'Notes (facultatif)',
+      type: 'textarea',
+      wide: true
     }
   ];
 
   async function save(v) {
-    await api.post('/affectations', { stagiaire_id: v.stagiaire_id, chambre_id: v.chambre_id });
-    toast('Stagiaire affecté');
-    setOpen(false);
-    reload();
+    try {
+      await api.post('/affectations', {
+        stagiaire_id: v.stagiaire_id,
+        chambre_id: v.chambre_id,
+        date_debut: v.date_debut || new Date().toISOString().split('T')[0],
+        date_fin: v.date_fin || null,
+        notes: v.notes || null
+      });
+      toast('Stagiaire affecté');
+      setOpen(false);
+      reload();
+    } catch (e) {
+      toast(e.message, 'bad');
+    }
   }
 
   async function terminer(a) {
@@ -84,7 +124,19 @@ export default function Affectations() {
       {loading ? <Loading /> : error ? <ErrorBox message={error} onRetry={reload} /> :
         <DataTable columns={columns} rows={rows} empty="Aucune affectation à afficher." />}
 
-      {open && <FormModal title="Nouvelle affectation" fields={fields} submitLabel="Affecter" onSubmit={save} onClose={() => setOpen(false)} />}
+      {open && (
+        <FormModal
+          title="Nouvelle affectation"
+          fields={fields}
+          initial={{
+            date_debut: new Date().toISOString().split('T')[0],
+            date_fin: ''
+          }}
+          submitLabel="Affecter"
+          onSubmit={save}
+          onClose={() => setOpen(false)}
+        />
+      )}
     </>
   );
 }

@@ -23,16 +23,16 @@ router.get('/', authenticate, asyncHandler(async (req, res) => {
 
 /**
  * POST /api/affectations
- * Loger un stagiaire dans une chambre (avec gestion capacité)
+ * Loger un stagiaire dans une chambre (avec gestion capacité + dates + notes)
  */
 router.post('/', authenticate, authorize('admin', 'super_admin', 'gestionnaire'), asyncHandler(async (req, res) => {
-  const { stagiaire_id, chambre_id, lit_id } = req.body;
+  const { stagiaire_id, chambre_id, lit_id, date_debut, date_fin, notes } = req.body;
 
   if (!stagiaire_id || !chambre_id) {
     return res.status(400).json({ error: 'stagiaire_id et chambre_id requis' });
   }
 
-  // Vérifier que la chambre n'est pas en rénovation ou hors service
+  // Vérifier que la chambre existe et n'est pas en rénovation ou hors service
   const { data: chambre } = await supabaseAdmin
     .from('chambres').select('capacite_lits, etat').eq('id', chambre_id).single();
 
@@ -63,10 +63,18 @@ router.post('/', authenticate, authorize('admin', 'super_admin', 'gestionnaire')
     return res.status(400).json({ error: 'Chambre pleine' });
   }
 
-  // Créer l'affectation
+  // Créer l'affectation avec dates et notes
   const { data, error } = await supabaseAdmin
     .from('affectations')
-    .insert({ stagiaire_id, chambre_id, lit_id })
+    .insert({
+      stagiaire_id,
+      chambre_id,
+      lit_id: lit_id || null,
+      date_debut: date_debut || new Date().toISOString().split('T')[0],
+      date_fin: date_fin || null,
+      statut: 'active',
+      notes: notes || null,
+    })
     .select()
     .single();
 
