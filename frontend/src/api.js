@@ -1,4 +1,6 @@
-const BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+// ✅ En production sur Vercel : /api (même domaine, routé par vercel.json)
+// ✅ En local : http://localhost:5000/api (ou VITE_API_URL si défini)
+const BASE = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:5000/api' : '/api');
 
 // ✅ Cherche le token sous tous les noms possibles
 function getToken() {
