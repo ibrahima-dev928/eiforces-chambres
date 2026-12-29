@@ -4,7 +4,7 @@ import { api } from '../api.js';
 import { PageHeader, Loading, ErrorBox, Badge, Empty, FormModal, DataTable, useToast } from '../components/ui.jsx';
 import { ETATS_CHAMBRE, TYPE_CHAMBRE, label } from '../constants.js';
 
-// Convertit n'importe quel format de liste en [[valeur, libellé], ...]
+// Convertit n'importe quel format en [[valeur, libellé], ...]
 const toOptions = (list) => {
   if (!list) return [];
   if (!Array.isArray(list)) return Object.entries(list);
@@ -84,7 +84,6 @@ export default function Chambres() {
     }
   }
 
-  // Filtrage local
   const filtrees = chambres.filter((c) => {
     if (search && !String(c.numero ?? '').toLowerCase().includes(search.toLowerCase())) return false;
     if (filtreBatiment && String(c.batiment_id) !== String(filtreBatiment)) return false;
@@ -92,10 +91,9 @@ export default function Chambres() {
     return true;
   });
 
-  // Stats par bâtiment
   const statsParBatiment = {};
   filtrees.forEach((c) => {
-    const nom = c.batiment_nom || c.batiments?.nom || '—';
+    const nom = c.batiments?.nom || c.batiment_nom || '—';
     if (!statsParBatiment[nom]) {
       statsParBatiment[nom] = { total: 0, occupees: 0, disponibles: 0 };
     }
@@ -103,6 +101,11 @@ export default function Chambres() {
     if (c.etat === 'occupee') statsParBatiment[nom].occupees += 1;
     if (c.etat === 'disponible') statsParBatiment[nom].disponibles += 1;
   });
+
+  // ✅ Options du formulaire — toujours un tableau
+  const optionsBatiments = batiments.map((b) => [b.id, b.nom]);
+  const optionsTypes = toOptions(TYPE_CHAMBRE);
+  const optionsEtats = toOptions(ETATS_CHAMBRE);
 
   return (
     <>
@@ -167,7 +170,7 @@ export default function Chambres() {
             style={{ ...champStyle, flex: 1, minWidth: '150px' }}
           >
             <option value="">Tous les états</option>
-            {toOptions(ETATS_CHAMBRE).map(([value, text]) => (
+            {optionsEtats.map(([value, text]) => (
               <option key={value} value={value}>{text}</option>
             ))}
           </select>
@@ -194,7 +197,7 @@ export default function Chambres() {
                 >
                   <div><strong>{c.numero}</strong></div>
                   <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.2rem' }}>
-                    {c.batiment_nom || c.batiments?.nom || '—'}
+                    {c.batiments?.nom || c.batiment_nom || '—'}
                   </div>
                 </Link>
               ),
@@ -208,7 +211,13 @@ export default function Chambres() {
             { label: 'Étage', render: (c) => c.etage ?? 0 },
             { label: 'Type', render: (c) => label(TYPE_CHAMBRE, c.type) },
             { label: 'Lits', render: (c) => c.capacite_lits ?? c.capacite ?? '—' },
-            { label: 'Confort', render: (c) => c.confort || '—' },
+            { label: 'Confort', render: (c) => {
+              const conforts = [];
+              if (c.a_clim) conforts.push('Clim');
+              if (c.a_frigo) conforts.push('Frigo');
+              if (c.a_tele) conforts.push('TV');
+              return conforts.length ? conforts.join(', ') : (c.confort || '—');
+            } },
             {
               label: 'État',
               render: (c) => <Badge value={c.etat} text={label(ETATS_CHAMBRE, c.etat)} />,
@@ -235,13 +244,18 @@ export default function Chambres() {
         <FormModal
           title={editing ? `Modifier chambre ${editing.numero}` : 'Nouvelle chambre'}
           fields={[
-            { name: 'batiment_id', label: 'Bâtiment', type: 'select', required: true,
-              options: batiments.map((b) => [b.id, b.nom]) },
+            {
+              name: 'batiment_id',
+              label: 'Bâtiment',
+              type: 'select',
+              required: true,
+              options: optionsBatiments,
+            },
             { name: 'numero', label: 'Numéro', required: true },
             { name: 'etage', label: 'Étage', type: 'number' },
-            { name: 'type', label: 'Type', type: 'select', options: toOptions(TYPE_CHAMBRE) },
+            { name: 'type', label: 'Type', type: 'select', options: optionsTypes },
             { name: 'capacite_lits', label: 'Nombre de lits', type: 'number' },
-            { name: 'etat', label: 'État', type: 'select', options: toOptions(ETATS_CHAMBRE) },
+            { name: 'etat', label: 'État', type: 'select', options: optionsEtats },
           ]}
           initial={editing || {}}
           submitLabel={editing ? 'Enregistrer' : 'Créer'}

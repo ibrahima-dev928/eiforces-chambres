@@ -48,7 +48,7 @@ router.get('/:id', asyncHandler(async (req, res) => {
   const { data: lits } = await supabaseAdmin
     .from('lits').select('*').eq('chambre_id', id).order('position');
 
-  // Occupants actuels (affectations actives) — ✅ ajout de grade et nationalite
+  // ✅ Occupants actuels — jointure avec stagiaires (nom, prénom, grade, nationalité, etc.)
   const { data: affectations } = await supabaseAdmin
     .from('affectations')
     .select(`
@@ -57,6 +57,26 @@ router.get('/:id', asyncHandler(async (req, res) => {
     `)
     .eq('chambre_id', id)
     .eq('statut', 'active');
+
+  // ✅ Aplatir les occupants pour que le frontend ait directement `nom`, `prenom`, etc.
+  const occupants = (affectations || []).map((a) => {
+    const s = a.stagiaires || {};
+    return {
+      id: s.id || a.id,
+      nom: s.nom || '—',
+      prenom: s.prenom || '',
+      grade: s.grade || '',
+      nationalite: s.nationalite || '—',
+      matricule: s.matricule || '—',
+      photo_url: s.photo_url || null,
+      telephone: s.telephone || '—',
+      promotion: s.promotion || '—',
+      specialite: s.specialite || '—',
+      date_debut: a.date_debut,
+      affectation_id: a.id,
+      lit_id: a.lit_id,
+    };
+  });
 
   // Équipements
   const { data: equipements } = await supabaseAdmin
@@ -86,7 +106,7 @@ router.get('/:id', asyncHandler(async (req, res) => {
   res.json({
     ...chambre,
     lits: lits || [],
-    occupants: affectations || [],
+    occupants,
     equipements: equipements || [],
     photos: photos || [],
     signalements: signalements || []
