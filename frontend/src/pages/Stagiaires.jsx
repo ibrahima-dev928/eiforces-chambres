@@ -187,7 +187,7 @@ export default function Stagiaires() {
                         {s.grade}
                       </span>
                     )}
-                    <strong>{s.prenom} {s.nom}</strong>
+                    <strong>{s.nom} {s.prenom}</strong>
                   </div>
                   <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.2rem' }}>{s.matricule}</div>
                 </Link>

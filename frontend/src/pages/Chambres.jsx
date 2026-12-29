@@ -1,11 +1,27 @@
 import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { PageHeader, Loading, ErrorBox, Badge, Empty, FormModal, DataTable, useToast } from '../components/ui.jsx';
 import { ETATS_CHAMBRE, TYPE_CHAMBRE, label } from '../constants.js';
 
+// Convertit n'importe quel format de liste en [[valeur, libellé], ...]
+const toOptions = (list) => {
+  if (!list) return [];
+  if (!Array.isArray(list)) return Object.entries(list);
+  return list.map((o) => {
+    if (Array.isArray(o)) return o;
+    if (typeof o === 'object') return [o.value, o.label];
+    return [o, o];
+  });
+};
+
+const champStyle = {
+  padding: '0.6rem',
+  border: '1px solid #cbd5e1',
+  borderRadius: '0.4rem',
+};
+
 export default function Chambres() {
-  const navigate = useNavigate();
   const toast = useToast();
   const [chambres, setChambres] = useState([]);
   const [batiments, setBatiments] = useState([]);
@@ -20,6 +36,7 @@ export default function Chambres() {
   async function load() {
     try {
       setLoading(true);
+      setError('');
       const [chs, bats] = await Promise.all([
         api.get('/chambres'),
         api.get('/batiments'),
@@ -35,9 +52,41 @@ export default function Chambres() {
 
   useEffect(() => { load(); }, []);
 
+  const fermerForm = () => {
+    setShowForm(false);
+    setEditing(null);
+  };
+
+  async function enregistrer(values) {
+    try {
+      if (editing) {
+        await api.put(`/chambres/${editing.id}`, values);
+        toast('Chambre modifiée');
+      } else {
+        await api.post('/chambres', values);
+        toast('Chambre créée');
+      }
+      fermerForm();
+      load();
+    } catch (e) {
+      toast(e.message, 'bad');
+    }
+  }
+
+  async function supprimer(c) {
+    if (!confirm(`Supprimer la chambre ${c.numero} ?`)) return;
+    try {
+      await api.del(`/chambres/${c.id}`);
+      toast('Chambre supprimée');
+      load();
+    } catch (e) {
+      toast(e.message, 'bad');
+    }
+  }
+
   // Filtrage local
   const filtrees = chambres.filter((c) => {
-    if (search && !(c.numero || '').toLowerCase().includes(search.toLowerCase())) return false;
+    if (search && !String(c.numero ?? '').toLowerCase().includes(search.toLowerCase())) return false;
     if (filtreBatiment && String(c.batiment_id) !== String(filtreBatiment)) return false;
     if (filtreEtat && c.etat !== filtreEtat) return false;
     return true;
@@ -48,12 +97,11 @@ export default function Chambres() {
   filtrees.forEach((c) => {
     const nom = c.batiment_nom || c.batiments?.nom || '—';
     if (!statsParBatiment[nom]) {
-      statsParBatiment[nom] = { total: 0, occupees: 0, disponibles: 0, renovation: 0 };
+      statsParBatiment[nom] = { total: 0, occupees: 0, disponibles: 0 };
     }
     statsParBatiment[nom].total += 1;
     if (c.etat === 'occupee') statsParBatiment[nom].occupees += 1;
     if (c.etat === 'disponible') statsParBatiment[nom].disponibles += 1;
-    if (c.etat === 'en_renovation') statsParBatiment[nom].renovation += 1;
   });
 
   return (
@@ -63,7 +111,6 @@ export default function Chambres() {
         subtitle={`${filtrees.length} chambre(s) affichée(s)`}
       />
 
-      {/* ✅ Bouton Nouvelle chambre */}
       <div style={{ marginBottom: '1rem' }}>
         <button
           onClick={() => { setEditing(null); setShowForm(true); }}
@@ -81,7 +128,6 @@ export default function Chambres() {
         </button>
       </div>
 
-      {/* ✅ Statistiques par bâtiment */}
       {Object.keys(statsParBatiment).length > 0 && (
         <div className="stats" style={{ marginBottom: '1rem' }}>
           {Object.entries(statsParBatiment).map(([nom, s]) => (
@@ -96,7 +142,6 @@ export default function Chambres() {
         </div>
       )}
 
-      {/* Filtres */}
       <div className="card" style={{ marginBottom: '1rem', padding: '1rem' }}>
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
           <input
@@ -104,12 +149,12 @@ export default function Chambres() {
             placeholder="Rechercher un numéro…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            style={{ flex: 2, minWidth: '200px', padding: '0.6rem', border: '1px solid #cbd5e1', borderRadius: '0.4rem' }}
+            style={{ ...champStyle, flex: 2, minWidth: '200px' }}
           />
           <select
             value={filtreBatiment}
             onChange={(e) => setFiltreBatiment(e.target.value)}
-            style={{ flex: 1, minWidth: '150px', padding: '0.6rem', border: '1px solid #cbd5e1', borderRadius: '0.4rem' }}
+            style={{ ...champStyle, flex: 1, minWidth: '150px' }}
           >
             <option value="">Tous les bâtiments</option>
             {batiments.map((b) => (
@@ -119,11 +164,11 @@ export default function Chambres() {
           <select
             value={filtreEtat}
             onChange={(e) => setFiltreEtat(e.target.value)}
-            style={{ flex: 1, minWidth: '150px', padding: '0.6rem', border: '1px solid #cbd5e1', borderRadius: '0.4rem' }}
+            style={{ ...champStyle, flex: 1, minWidth: '150px' }}
           >
             <option value="">Tous les états</option>
-            {Array.isArray(ETATS_CHAMBRE) && ETATS_CHAMBRE.map((e) => (
-              <option key={e.value || e} value={e.value || e}>{e.label || e}</option>
+            {toOptions(ETATS_CHAMBRE).map(([value, text]) => (
+              <option key={value} value={value}>{text}</option>
             ))}
           </select>
         </div>
@@ -147,9 +192,7 @@ export default function Chambres() {
                   to={`/chambres/${c.id}`}
                   style={{ textDecoration: 'none', color: '#1e6091', fontWeight: 600 }}
                 >
-                  <div>
-                    <strong>{c.numero}</strong>
-                  </div>
+                  <div><strong>{c.numero}</strong></div>
                   <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.2rem' }}>
                     {c.batiment_nom || c.batiments?.nom || '—'}
                   </div>
@@ -178,14 +221,9 @@ export default function Chambres() {
                   <button className="btn btn-ghost btn-sm" onClick={() => { setEditing(c); setShowForm(true); }}>
                     Modifier
                   </button>
-                  <button className="btn btn-ghost btn-sm" onClick={async () => {
-                    if (!confirm(`Supprimer la chambre ${c.numero} ?`)) return;
-                    try {
-                      await api.del(`/chambres/${c.id}`);
-                      toast('Chambre supprimée');
-                      load();
-                    } catch (e) { toast(e.message, 'bad'); }
-                  }}>Supprimer</button>
+                  <button className="btn btn-ghost btn-sm" onClick={() => supprimer(c)}>
+                    Supprimer
+                  </button>
                 </div>
               ),
             },
@@ -198,32 +236,17 @@ export default function Chambres() {
           title={editing ? `Modifier chambre ${editing.numero}` : 'Nouvelle chambre'}
           fields={[
             { name: 'batiment_id', label: 'Bâtiment', type: 'select', required: true,
-              options: batiments.map((b) => ({ value: b.id, label: b.nom })) },
+              options: batiments.map((b) => [b.id, b.nom]) },
             { name: 'numero', label: 'Numéro', required: true },
             { name: 'etage', label: 'Étage', type: 'number' },
-            { name: 'type', label: 'Type', type: 'select',
-              options: (TYPE_CHAMBRE || []).map((t) => ({ value: t.value || t, label: t.label || t })) },
+            { name: 'type', label: 'Type', type: 'select', options: toOptions(TYPE_CHAMBRE) },
             { name: 'capacite_lits', label: 'Nombre de lits', type: 'number' },
-            { name: 'etat', label: 'État', type: 'select',
-              options: (ETATS_CHAMBRE || []).map((e) => ({ value: e.value || e, label: e.label || e })) },
+            { name: 'etat', label: 'État', type: 'select', options: toOptions(ETATS_CHAMBRE) },
           ]}
           initial={editing || {}}
           submitLabel={editing ? 'Enregistrer' : 'Créer'}
-          onSubmit={async (values) => {
-            try {
-              if (editing) {
-                await api.put(`/chambres/${editing.id}`, values);
-                toast('Chambre modifiée');
-              } else {
-                await api.post('/chambres', values);
-                toast('Chambre créée');
-              }
-              setShowForm(false);
-              setEditing(null);
-              load();
-            } catch (e) { toast(e.message, 'bad'); }
-          }}
-          onClose={() => { setShowForm(false); setEditing(null); }}
+          onSubmit={enregistrer}
+          onClose={fermerForm}
         />
       )}
     </>

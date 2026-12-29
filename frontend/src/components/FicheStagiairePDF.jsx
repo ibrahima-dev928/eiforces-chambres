@@ -93,7 +93,7 @@ export default function FicheStagiairePDF({ stagiaire: s, logement: log }) {
 
       <div style={{ marginBottom: '8mm' }}>
         <h2 style={{ fontSize: '16px', margin: '0 0 8px', color: '#1a3a5c' }}>
-          {s.grade ? `${s.grade} ` : ''}{s.prenom} {s.nom}
+          {s.grade ? `${s.grade} ` : ''}{s.nom} {s.prenom}
         </h2>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <tbody>

@@ -154,7 +154,7 @@ export default function QuickSearch() {
                         </span>
                       )}
                       <strong style={{ color: '#1f3a4d' }}>
-                        {s.prenom} {s.nom}
+                        {s.nom} {s.prenom}
                       </strong>
                     </div>
                     <div

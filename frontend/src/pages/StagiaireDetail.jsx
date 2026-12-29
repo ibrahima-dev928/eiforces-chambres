@@ -95,7 +95,7 @@ export default function StagiaireDetail() {
                 {s.grade}
               </span>
             )}
-            {s.prenom} {s.nom}
+            {s.nom} {s.prenom}
           </h1>
           <p className="muted">Matricule {s.matricule}</p>
         </div>
