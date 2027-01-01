@@ -4,7 +4,6 @@ import { api } from '../api.js';
 import { PageHeader, Loading, ErrorBox, Badge, Empty, FormModal, DataTable, useToast } from '../components/ui.jsx';
 import { ETATS_CHAMBRE, TYPE_CHAMBRE, label } from '../constants.js';
 
-// Convertit n'importe quel format en [[valeur, libellé], ...]
 const toOptions = (list) => {
   if (!list) return [];
   if (!Array.isArray(list)) return Object.entries(list);
@@ -42,7 +41,8 @@ export default function Chambres() {
         api.get('/batiments'),
       ]);
       setChambres(Array.isArray(chs) ? chs : []);
-      setBatiments(Array.isArray(bats) ? bats : []);
+      const batsList = Array.isArray(bats) ? bats : (bats?.batiments || bats?.data || []);
+      setBatiments(batsList);
     } catch (e) {
       setError(e.message);
     } finally {
@@ -58,12 +58,36 @@ export default function Chambres() {
   };
 
   async function enregistrer(values) {
+    // ✅ Ne garder que les vraies colonnes de la table chambres
+    const payload = {
+      batiment_id: values.batiment_id,
+      numero: values.numero,
+      etage: values.etage,
+      type: values.type,
+      capacite_lits: values.capacite_lits,
+      etat: values.etat,
+    };
+
+    // Validation
+    if (!payload.batiment_id) {
+      toast('Veuillez sélectionner un bâtiment', 'bad');
+      throw new Error('Bâtiment requis');
+    }
+    if (!payload.numero || String(payload.numero).trim() === '') {
+      toast('Veuillez saisir un numéro', 'bad');
+      throw new Error('Numéro requis');
+    }
+    if (!payload.type) {
+      toast('Veuillez sélectionner un type', 'bad');
+      throw new Error('Type requis');
+    }
+
     try {
       if (editing) {
-        await api.put(`/chambres/${editing.id}`, values);
+        await api.put(`/chambres/${editing.id}`, payload);
         toast('Chambre modifiée');
       } else {
-        await api.post('/chambres', values);
+        await api.post('/chambres', payload);
         toast('Chambre créée');
       }
       fermerForm();
@@ -102,7 +126,6 @@ export default function Chambres() {
     if (c.etat === 'disponible') statsParBatiment[nom].disponibles += 1;
   });
 
-  // ✅ Options du formulaire — toujours un tableau
   const optionsBatiments = batiments.map((b) => [b.id, b.nom]);
   const optionsTypes = toOptions(TYPE_CHAMBRE);
   const optionsEtats = toOptions(ETATS_CHAMBRE);
@@ -211,13 +234,16 @@ export default function Chambres() {
             { label: 'Étage', render: (c) => c.etage ?? 0 },
             { label: 'Type', render: (c) => label(TYPE_CHAMBRE, c.type) },
             { label: 'Lits', render: (c) => c.capacite_lits ?? c.capacite ?? '—' },
-            { label: 'Confort', render: (c) => {
-              const conforts = [];
-              if (c.a_clim) conforts.push('Clim');
-              if (c.a_frigo) conforts.push('Frigo');
-              if (c.a_tele) conforts.push('TV');
-              return conforts.length ? conforts.join(', ') : (c.confort || '—');
-            } },
+            {
+              label: 'Confort',
+              render: (c) => {
+                const conforts = [];
+                if (c.a_clim) conforts.push('Clim');
+                if (c.a_frigo) conforts.push('Frigo');
+                if (c.a_tele) conforts.push('TV');
+                return conforts.length ? conforts.join(', ') : (c.confort || '—');
+              },
+            },
             {
               label: 'État',
               render: (c) => <Badge value={c.etat} text={label(ETATS_CHAMBRE, c.etat)} />,
@@ -249,13 +275,43 @@ export default function Chambres() {
               label: 'Bâtiment',
               type: 'select',
               required: true,
+              placeholder: 'Choisir un bâtiment…',
               options: optionsBatiments,
             },
-            { name: 'numero', label: 'Numéro', required: true },
-            { name: 'etage', label: 'Étage', type: 'number' },
-            { name: 'type', label: 'Type', type: 'select', options: optionsTypes },
-            { name: 'capacite_lits', label: 'Nombre de lits', type: 'number' },
-            { name: 'etat', label: 'État', type: 'select', options: optionsEtats },
+            {
+              name: 'numero',
+              label: 'Numéro',
+              required: true,
+              placeholder: 'Ex : 101',
+            },
+            {
+              name: 'etage',
+              label: 'Étage',
+              type: 'number',
+              placeholder: '0',
+            },
+            {
+              name: 'type',
+              label: 'Type',
+              type: 'select',
+              required: true,
+              placeholder: 'Choisir un type…',
+              options: optionsTypes,
+            },
+            {
+              name: 'capacite_lits',
+              label: 'Nombre de lits',
+              type: 'number',
+              placeholder: '1',
+            },
+            {
+              name: 'etat',
+              label: 'État',
+              type: 'select',
+              required: true,
+              placeholder: 'Choisir un état…',
+              options: optionsEtats,
+            },
           ]}
           initial={editing || {}}
           submitLabel={editing ? 'Enregistrer' : 'Créer'}
