@@ -279,3 +279,53 @@ a.occupant:hover { border-color: var(--teal); background: #f7fafa; }
 @media (max-width: 560px) { .pp-row { grid-template-columns: 1fr; } }
 
 .occ-badge { margin: 2px 0 3px; }
+
+/* Styles pour l'impression */
+@media print {
+  /* Cache la navbar, les boutons, tout ce qui n'est pas le tableau */
+  .no-print,
+  header,
+  nav {
+    display: none !important;
+  }
+
+  /* Le contenu imprimable prend toute la page */
+  .print-area {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+    box-shadow: none !important;
+  }
+
+  /* Enlève les marges de la page */
+  @page {
+    margin: 10mm;
+    size: A4 landscape;
+  }
+
+  body {
+    background: white !important;
+  }
+}
+
+@media print {
+  .no-print,
+  header,
+  nav,
+  aside {
+    display: none !important;
+  }
+  .print-area {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+    box-shadow: none !important;
+  }
+  @page {
+    margin: 10mm;
+    size: A4 landscape;
+  }
+  body {
+    background: white !important;
+  }
+}

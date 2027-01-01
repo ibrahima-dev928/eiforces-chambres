@@ -15,6 +15,7 @@ import photosRoutes from './routes/photos.js';
 import permanencesRoutes from './routes/permanences.js';
 import { scopeGerant } from './middlewares/scope.js';
 import { errorHandler } from './middlewares/errorHandler.js';
+import documentsAppRoutes from './routes/documentsApp.js';
 
 dotenv.config();
 
@@ -40,6 +41,7 @@ app.use('/api/signalements', scopeGerant('signalements'), signalementsRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/photos', photosRoutes);
 app.use('/api/permanences', permanencesRoutes);
+app.use('/api/documents-app', documentsAppRoutes);
 
 app.use((req, res) => res.status(404).json({ error: 'Route introuvable' }));
 app.use(errorHandler);   // TOUJOURS en dernier

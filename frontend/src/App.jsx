@@ -14,6 +14,8 @@ import Equipements from './pages/Equipements.jsx';
 import Utilisateurs from './pages/Utilisateurs.jsx';
 import Permanences from './pages/Permanences.jsx';
 import ChambreDetail from './pages/ChambreDetail';
+import EtatNominatif from './pages/EtatNominatif';
+import Documents from './pages/Documents';
 
 function Protected() {
   const { user } = useAuth();
@@ -38,6 +40,8 @@ export default function App() {
         <Route path="permanences" element={<Permanences />} />
         <Route path="utilisateurs" element={<Utilisateurs />} />
         <Route path="/chambres/:id" element={<ChambreDetail />} />
+        <Route path="/etat-nominatif" element={<EtatNominatif />} />
+        <Route path="/documents" element={<Documents />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

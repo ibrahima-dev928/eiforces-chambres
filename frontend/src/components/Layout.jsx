@@ -13,6 +13,8 @@ const NAV = [
   { to: '/renovations', label: 'Rénovations' },
   { to: '/signalements', label: 'Signalements' },
   { to: '/equipements', label: 'Équipements' },
+  { to: '/etat-nominatif', label: 'État nominatif' },   // ✅ NOUVEAU
+  { to: '/documents', label: 'Documents' },              // ✅ NOUVEAU
   { to: '/permanences', label: 'Permanences', only: ['super_admin', 'admin'] },
   { to: '/utilisateurs', label: 'Utilisateurs', only: ['super_admin'] }
 ];
