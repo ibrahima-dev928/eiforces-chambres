@@ -1,105 +1,113 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
-import { Loading, ErrorBox, Badge, Empty, FormModal, DataTable, useToast, PageHeader } from '../components/ui.jsx';
+import { PageHeader, Loading, ErrorBox, Badge, Empty, FormModal, DataTable, useToast } from '../components/ui.jsx';
 import { SEXE, STATUT_STAGIAIRE, label } from '../constants.js';
 
 export default function Stagiaires() {
   const toast = useToast();
-  const [editing, setEditing] = useState(null);
+  const [stagiaires, setStagiaires] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [showForm, setShowForm] = useState(false);
+  const [editing, setEditing] = useState(null);
 
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [nationalite, setNationalite] = useState('');
-  const [statut, setStatut] = useState('');
+  const [filtreStage, setFiltreStage] = useState('');
+  const [filtreNationalite, setFiltreNationalite] = useState('');
+  const [filtreStatut, setFiltreStatut] = useState('');
 
-  const [stagiaires, setStagiaires] = useState([]);
-  const [nationalites, setNationalites] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
-  // Debounce 400ms
+  // Debounce recherche
   useEffect(() => {
     const t = setTimeout(() => setDebouncedSearch(search.trim()), 400);
     return () => clearTimeout(t);
   }, [search]);
 
   // Charger les stagiaires
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    setError('');
+  async function load() {
+    try {
+      setLoading(true);
+      setError('');
+      const params = {};
+      if (debouncedSearch) params.q = debouncedSearch;
+      if (filtreStage) params.stage = filtreStage;
+      if (filtreNationalite) params.nationalite = filtreNationalite;
+      if (filtreStatut) params.statut = filtreStatut;
+      const data = await api.get('/stagiaires', params);
+      setStagiaires(Array.isArray(data) ? data : []);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  }
 
-    const params = {};
-    if (debouncedSearch) params.q = debouncedSearch;
-    if (nationalite) params.nationalite = nationalite;
-    if (statut) params.statut = statut;
+  useEffect(() => { load(); }, [debouncedSearch, filtreStage, filtreNationalite, filtreStatut]);
 
-    api.get('/stagiaires', params)
-      .then((data) => {
-        if (!cancelled) setStagiaires(Array.isArray(data) ? data : []);
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err.message);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+  // Options dynamiques
+  const stagesUniques = [...new Set(stagiaires.map((s) => s.stage).filter(Boolean))].sort();
+  const nationalitesUniques = [...new Set(stagiaires.map((s) => s.nationalite).filter(Boolean))].sort();
 
-    return () => { cancelled = true; };
-  }, [debouncedSearch, nationalite, statut]);
+  // ✅ Auto-génération du matricule à partir du stage
+  const genererMatricule = (stage) => {
+    if (!stage) return '';
+    const clean = stage.replace(/\s+/g, '').toUpperCase();
+    const random = Math.floor(Math.random() * 9000) + 1000;
+    return `${clean}-${random}`;
+  };
 
-  // Nationalités
-  useEffect(() => {
-    api.get('/stagiaires/nationalites')
-      .then((d) => setNationalites(d?.nationalites || []))
-      .catch(() => setNationalites([]));
-  }, []);
+  async function enregistrer(values) {
+    // Auto-générer le matricule si absent
+    const payload = { ...values };
+    if (!payload.matricule) {
+      payload.matricule = genererMatricule(payload.stage || payload.promotion);
+    }
 
-  async function handleSubmit(values) {
     try {
       if (editing) {
-        await api.put(`/stagiaires/${editing.id}`, values);
+        await api.put(`/stagiaires/${editing.id}`, payload);
         toast('Stagiaire modifié');
       } else {
-        await api.post('/stagiaires', values);
+        await api.post('/stagiaires', payload);
         toast('Stagiaire créé');
       }
       setShowForm(false);
       setEditing(null);
-      // Relancer le chargement
-      setDebouncedSearch((d) => d + ' ');
-      setTimeout(() => setDebouncedSearch((d) => d.trim()), 10);
+      load();
     } catch (e) {
       toast(e.message, 'bad');
     }
   }
 
-  async function handleDelete(s) {
-    if (!confirm(`Supprimer ${s.prenom} ${s.nom} ?`)) return;
+  async function supprimer(s) {
+    if (!confirm(`Supprimer ${s.nom} ${s.prenom} ?`)) return;
     try {
       await api.del(`/stagiaires/${s.id}`);
       toast('Stagiaire supprimé');
-      setDebouncedSearch((d) => d + ' ');
-      setTimeout(() => setDebouncedSearch((d) => d.trim()), 10);
+      load();
     } catch (e) {
       toast(e.message, 'bad');
     }
   }
 
   const champsFormulaire = [
-    { name: 'matricule', label: 'Matricule', required: true, placeholder: 'Ex : 692401236' },
+    {
+      name: 'stage',
+      label: 'Stage / Promotion',
+      required: true,
+      placeholder: 'Ex : BESS 13, FUPC 14…',
+    },
     { name: 'nom', label: 'Nom', required: true },
     { name: 'prenom', label: 'Prénom', required: true },
-    { name: 'grade', label: 'Grade', placeholder: 'Ex : Capitaine, Lieutenant, Commandant…' },
+    { name: 'grade', label: 'Grade', placeholder: 'Ex : Capitaine, Lieutenant…' },
     { name: 'date_naissance', label: 'Date de naissance', type: 'date' },
     { name: 'sexe', label: 'Sexe', type: 'select', options: SEXE },
     { name: 'nationalite', label: 'Nationalité', placeholder: 'Ex : Camerounaise' },
     { name: 'telephone', label: 'Téléphone' },
     { name: 'email', label: 'E-mail', type: 'email' },
-    { name: 'promotion', label: 'Promotion', placeholder: 'Ex : 2026-2027' },
-    { name: 'specialite', label: 'Spécialité' },
+    { name: 'promotion', label: 'Promotion (année)', placeholder: 'Ex : 2026-2027' },
+    { name: 'specialite', label: 'Spécialité / Corps', placeholder: 'Ex : GN, PN, SN…' },
     { name: 'statut', label: 'Statut', type: 'select', options: STATUT_STAGIAIRE },
   ];
 
@@ -110,7 +118,6 @@ export default function Stagiaires() {
         subtitle={`Annuaire, nationalités et historique des chambres — ${stagiaires.length} stagiaire(s)`}
       />
 
-      {/* ✅ Bouton ajouté DIRECTEMENT dans le JSX (plus fiable que la prop actions) */}
       <div style={{ marginBottom: '1rem' }}>
         <button
           onClick={() => { setEditing(null); setShowForm(true); }}
@@ -122,13 +129,13 @@ export default function Stagiaires() {
             borderRadius: '0.4rem',
             cursor: 'pointer',
             fontWeight: 600,
-            fontSize: '0.9rem',
           }}
         >
           + Nouveau stagiaire
         </button>
       </div>
 
+      {/* Filtres */}
       <div className="card" style={{ marginBottom: '1rem', padding: '1rem' }}>
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
           <input
@@ -139,18 +146,28 @@ export default function Stagiaires() {
             style={{ flex: 2, minWidth: '200px', padding: '0.6rem', border: '1px solid #cbd5e1', borderRadius: '0.4rem' }}
           />
           <select
-            value={nationalite}
-            onChange={(e) => setNationalite(e.target.value)}
+            value={filtreStage}
+            onChange={(e) => setFiltreStage(e.target.value)}
             style={{ flex: 1, minWidth: '150px', padding: '0.6rem', border: '1px solid #cbd5e1', borderRadius: '0.4rem' }}
           >
-            <option value="">Toutes les nationalités</option>
-            {nationalites.map((n) => (
-              <option key={n.nationalite} value={n.nationalite}>{n.nationalite} ({n.total})</option>
+            <option value="">Tous les stages</option>
+            {stagesUniques.map((st) => (
+              <option key={st} value={st}>{st}</option>
             ))}
           </select>
           <select
-            value={statut}
-            onChange={(e) => setStatut(e.target.value)}
+            value={filtreNationalite}
+            onChange={(e) => setFiltreNationalite(e.target.value)}
+            style={{ flex: 1, minWidth: '150px', padding: '0.6rem', border: '1px solid #cbd5e1', borderRadius: '0.4rem' }}
+          >
+            <option value="">Toutes les nationalités</option>
+            {nationalitesUniques.map((n) => (
+              <option key={n} value={n}>{n}</option>
+            ))}
+          </select>
+          <select
+            value={filtreStatut}
+            onChange={(e) => setFiltreStatut(e.target.value)}
             style={{ flex: 1, minWidth: '150px', padding: '0.6rem', border: '1px solid #cbd5e1', borderRadius: '0.4rem' }}
           >
             <option value="">Tous les statuts</option>
@@ -159,17 +176,12 @@ export default function Stagiaires() {
             ))}
           </select>
         </div>
-        {search !== debouncedSearch && (
-          <small style={{ color: '#64748b', display: 'block', marginTop: '0.4rem' }}>
-            Recherche en cours…
-          </small>
-        )}
       </div>
 
       {loading ? (
         <Loading />
       ) : error ? (
-        <ErrorBox message={error} onRetry={() => setDebouncedSearch((d) => d + ' ')} />
+        <ErrorBox message={error} onRetry={load} />
       ) : stagiaires.length === 0 ? (
         <Empty>Aucun stagiaire ne correspond à votre recherche.</Empty>
       ) : (
@@ -189,7 +201,9 @@ export default function Stagiaires() {
                     )}
                     <strong>{s.nom} {s.prenom}</strong>
                   </div>
-                  <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.2rem' }}>{s.matricule}</div>
+                  <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.2rem' }}>
+                    {s.stage || s.matricule || '—'}
+                  </div>
                 </Link>
               ),
             },
@@ -201,14 +215,19 @@ export default function Stagiaires() {
                 ? `${s.logement_actuel.batiment_nom} — Ch. ${s.logement_actuel.chambre_numero}`
                 : 'Non logé',
             },
-            { label: 'Statut', render: (s) => <Badge value={s.statut} text={label(STATUT_STAGIAIRE, s.statut)} /> },
+            {
+              label: 'Statut',
+              render: (s) => <Badge value={s.statut} text={label(STATUT_STAGIAIRE, s.statut)} />,
+            },
             {
               label: 'Actions',
               render: (s) => (
                 <div style={{ display: 'flex', gap: '0.25rem', flexWrap: 'wrap' }}>
                   <Link to={`/stagiaires/${s.id}`} className="btn btn-ghost btn-sm">Fiche</Link>
-                  <button className="btn btn-ghost btn-sm" onClick={() => { setEditing(s); setShowForm(true); }}>Modifier</button>
-                  <button className="btn btn-ghost btn-sm" onClick={() => handleDelete(s)}>Suppr.</button>
+                  <button className="btn btn-ghost btn-sm" onClick={() => { setEditing(s); setShowForm(true); }}>
+                    Modifier
+                  </button>
+                  <button className="btn btn-ghost btn-sm" onClick={() => supprimer(s)}>Suppr.</button>
                 </div>
               ),
             },
@@ -218,11 +237,11 @@ export default function Stagiaires() {
 
       {showForm && (
         <FormModal
-          title={editing ? `Modifier ${editing.prenom} ${editing.nom}` : 'Nouveau stagiaire'}
+          title={editing ? `Modifier ${editing.nom} ${editing.prenom}` : 'Nouveau stagiaire'}
           fields={champsFormulaire}
           initial={editing || {}}
           submitLabel={editing ? 'Enregistrer' : 'Créer'}
-          onSubmit={handleSubmit}
+          onSubmit={enregistrer}
           onClose={() => { setShowForm(false); setEditing(null); }}
         />
       )}

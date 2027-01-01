@@ -9,7 +9,7 @@ const must = ({ data, error }) => { if (error) throw error; return data; };
 const byId = (rows) => Object.fromEntries((rows || []).map((r) => [r.id, r]));
 
 // Seuls ces champs sont acceptés (le reste de la requête est ignoré)
-const CHAMPS = ['matricule', 'nom', 'prenom', 'date_naissance', 'sexe', 'nationalite', 'telephone', 'email', 'promotion', 'specialite', 'photo_url', 'statut', 'grade'];
+const CHAMPS = ['matricule', 'nom', 'prenom', 'date_naissance', 'sexe', 'nationalite', 'telephone', 'email', 'promotion', 'stage', 'specialite', 'photo_url', 'statut', 'grade'];
 const OBLIGATOIRES = ['matricule', 'nom', 'prenom'];
 
 function nettoyer(body) {
@@ -35,11 +35,11 @@ router.get('/', authenticate, asyncHandler(async (req, res) => {
   let query = supabaseAdmin.from('stagiaires').select('*');
   if (req.query.statut) query = query.eq('statut', req.query.statut);
   if (req.query.promotion) query = query.eq('promotion', req.query.promotion);
+  if (req.query.stage) query = query.eq('stage', req.query.stage);
   if (req.query.nationalite) query = query.eq('nationalite', req.query.nationalite);
   const q = String(req.query.q || '').replace(/[,()%*\\]/g, ' ').trim();
   if (q) {
-    // ✅ AJOUT de grade.ilike pour la recherche par grade sur cette route aussi
-    query = query.or(`nom.ilike.%${q}%,prenom.ilike.%${q}%,matricule.ilike.%${q}%,nationalite.ilike.%${q}%,grade.ilike.%${q}%`);
+    query = query.or(`nom.ilike.%${q}%,prenom.ilike.%${q}%,matricule.ilike.%${q}%,nationalite.ilike.%${q}%,grade.ilike.%${q}%,stage.ilike.%${q}%`);
   }
   const stagiaires = must(await query.order('nom'));
 
@@ -73,6 +73,21 @@ router.get('/nationalites', authenticate, asyncHandler(async (req, res) => {
   res.json({ total: rows.length, sans_nationalite: sans, nationalites });
 }));
 
+/** Répartition des stagiaires par stage */
+router.get('/stages', authenticate, asyncHandler(async (req, res) => {
+  const rows = must(await supabaseAdmin.from('stagiaires').select('stage'));
+  const compte = {};
+  let sans = 0;
+  for (const r of rows) {
+    if (!r.stage) { sans += 1; continue; }
+    compte[r.stage] = (compte[r.stage] || 0) + 1;
+  }
+  const stages = Object.entries(compte)
+    .map(([stage, total]) => ({ stage, total }))
+    .sort((a, b) => a.stage.localeCompare(b.stage, 'fr'));
+  res.json({ total: rows.length, sans_stage: sans, stages });
+}));
+
 // ============================================================
 // ✅ Recherche rapide pour le dashboard
 // ⚠️ DOIT être placée AVANT /:id et /:id/historique
@@ -86,7 +101,7 @@ router.get('/recherche-rapide', authenticate, asyncHandler(async (req, res) => {
   const { data: stagiaires, error } = await supabaseAdmin
     .from('stagiaires')
     .select('*')
-    .or(`nom.ilike.%${q}%,prenom.ilike.%${q}%,matricule.ilike.%${q}%,grade.ilike.%${q}%,nationalite.ilike.%${q}%`)
+    .or(`nom.ilike.%${q}%,prenom.ilike.%${q}%,matricule.ilike.%${q}%,grade.ilike.%${q}%,stage.ilike.%${q}%,nationalite.ilike.%${q}%`)
     .order('nom')
     .limit(20);
 
@@ -162,7 +177,7 @@ router.get('/:id/historique', authenticate, asyncHandler(async (req, res) => {
       .eq('chambre_id', active.chambre_id).eq('statut', 'active'));
     const ids = [...new Set(lignes.map((l) => l.stagiaire_id))];
     const personnes = byId(must(await supabaseAdmin.from('stagiaires')
-      .select('id, nom, prenom, grade, matricule, nationalite, sexe, promotion, specialite, statut').in('id', ids)));
+      .select('id, nom, prenom, grade, matricule, nationalite, sexe, promotion, stage, specialite, statut').in('id', ids)));
     const occupants = lignes
       .map((l) => ({ ...(personnes[l.stagiaire_id] || { id: l.stagiaire_id, nom: '—', prenom: '' }), date_debut: l.date_debut, est_lui: l.stagiaire_id === stagiaire.id }))
       .sort((a, b) => String(a.date_debut).localeCompare(String(b.date_debut)) || String(a.nom).localeCompare(String(b.nom), 'fr'));
